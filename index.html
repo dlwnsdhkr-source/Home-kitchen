@@ -2,1541 +2,1097 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>우리집 스마트 레시피 & 장보기</title>
-
-  <!-- 모바일 전체 화면 (PWA Standalone) 메타 태그 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>우리집 스마트 레시피 & 장보기 v2.0</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="우리집식단">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#16a34a">
-  <meta name="referrer" content="no-referrer">
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2921/2921822.png">
-  <link rel="manifest" href="./manifest.json">
-
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
 
   <!-- Firebase SDK (Compat v9) -->
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
 
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
       -webkit-tap-highlight-color: transparent;
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
-      padding-top: env(safe-area-inset-top);
       padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
     }
     .scrollbar-none::-webkit-scrollbar { display: none; }
     .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen select-none">
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
 
-  <!-- 상단 고정 헤더 -->
+  <!-- 상단 헤더 -->
   <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
-    <div class="max-w-md mx-auto flex items-center justify-between">
-      <div class="flex items-center space-x-2">
-        <span class="text-2xl">🍳</span>
-        <div>
-          <div class="flex items-center space-x-1.5">
-            <h1 class="font-extrabold text-base text-slate-900 leading-tight">우리집 식단 & 냉장고</h1>
-            <span class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-extrabold">만개의레시피 v3</span>
-          </div>
-          <p id="room-label" class="text-[11px] text-slate-400">로컬 저장소 사용 중</p>
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-2xl shrink-0">🍳</span>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg text-slate-900 truncate leading-tight">우리집 레시피 & 장보기</h1>
+          <p class="text-[11px] text-slate-400">v2.0 · 인분 자동계량 & 가족 동기화</p>
         </div>
       </div>
-      <div class="flex items-center space-x-1.5">
-        <button onclick="openSettings()" id="sync-badge" class="text-xs px-2.5 py-1.5 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center space-x-1 active:scale-95 transition">
-          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-          <span id="sync-text">로컬 모드</span>
-        </button>
-        <button onclick="openSettings()" class="p-2 text-slate-600 hover:bg-slate-100 rounded-full text-lg" title="설정">⚙️</button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="sync-status" class="text-[11px] px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">로컬 모드</span>
+        <button id="btn-open-settings" type="button" class="p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition" title="설정 및 백업" aria-label="설정">⚙️</button>
       </div>
     </div>
   </header>
 
-  <!-- 메인 컨텐츠 컨테이너 -->
-  <main class="max-w-md mx-auto p-4 space-y-4">
+  <!-- 메인 컨텐츠 -->
+  <main class="max-w-lg mx-auto p-4 space-y-4">
 
-    <!-- 탭 1: 레시피 & 메뉴 탐색 -->
+    <!-- ==================== 1. 레시피 탐색 탭 ==================== -->
     <section id="tab-recipes" class="space-y-4">
-      <div class="flex space-x-2">
-        <input type="text" id="recipe-search" oninput="renderRecipes()" placeholder="보관된 메뉴명 또는 재료(예: 두부, 양파) 검색..." class="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
-        <button onclick="openAddRecipeModal()" class="bg-slate-900 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold shrink-0 shadow-sm active:scale-95 transition">+ 직접 추가</button>
-      </div>
-
-      <div class="flex space-x-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <button onclick="setFilter('전체')" data-cat="전체" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shrink-0">전체</button>
-        <button onclick="setFilter('냉장고가능')" data-cat="냉장고가능" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-cyan-700 shrink-0">🧊 냉장고 재료 매칭</button>
-        <button onclick="setFilter('한식')" data-cat="한식" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">한식</button>
-        <button onclick="setFilter('일식')" data-cat="일식" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">일식</button>
-        <button onclick="setFilter('아시안')" data-cat="아시안" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0">중식·아시안</button>
-        <button onclick="setFilter('안매움')" data-cat="안매움" class="cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-emerald-700 shrink-0">👶 아이용(안매움)</button>
-      </div>
-
-      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-4 text-white shadow-md flex justify-between items-center">
-        <div>
-          <h2 class="font-extrabold text-base">오늘 점심·저녁 뭐 먹지? 🎲</h2>
-          <p class="text-xs text-blue-100 mt-0.5">현재 필터 조건 안에서 메뉴를 추천합니다.</p>
+      <!-- 검색 & 필터 바 -->
+      <div class="space-y-2.5">
+        <div class="relative">
+          <input id="search-input" type="search" placeholder="요리명 또는 냉장고 재료 검색 (예: 양파, 소고기)" class="w-full bg-white border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
         </div>
-        <button onclick="pickRandomMenu()" class="bg-white text-blue-600 px-3.5 py-2 rounded-xl font-extrabold text-xs shadow hover:bg-blue-50 active:scale-95 transition shrink-0">랜덤 추천</button>
-      </div>
 
-      <div id="recipe-list" class="space-y-3"></div>
-    </section>
-
-    <!-- 탭 2: 냉장고 재고 관리 & 냉장고 파먹기 -->
-    <section id="tab-fridge" class="space-y-4 hidden">
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="font-extrabold text-slate-900 text-base">🧊 우리집 냉장고 보유 재료</h2>
-            <p class="text-xs text-slate-500 mt-0.5">등록된 재료는 장보기 목록에서 자동으로 '보유중' 체크됩니다.</p>
+        <div class="flex items-center justify-between gap-2">
+          <div id="category-bar" class="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <button data-cat="전체" type="button" class="category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shrink-0 transition">전체</button>
+            <button data-cat="한식" type="button" class="category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 shrink-0 transition">한식</button>
+            <button data-cat="일식" type="button" class="category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 shrink-0 transition">일식</button>
+            <button data-cat="아시안" type="button" class="category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 shrink-0 transition">아시안</button>
+            <button data-cat="양식" type="button" class="category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 shrink-0 transition">양식</button>
           </div>
-          <span id="fridge-count-label" class="text-xs font-extrabold text-cyan-600 bg-cyan-50 px-2.5 py-1 rounded-full">0개</span>
-        </div>
-
-        <div class="flex space-x-2">
-          <input type="text" id="fridge-input" onkeydown="if(event.key==='Enter') addFridgeItemFromInput()" placeholder="보유 재료 입력 (예: 두부, 삼겹살, 계란)" class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2 text-sm focus:ring-2 focus:ring-cyan-500 outline-none">
-          <button onclick="addFridgeItemFromInput()" class="bg-cyan-600 text-white px-4 py-2 rounded-xl font-bold text-xs shrink-0 shadow active:scale-95">추가</button>
-        </div>
-
-        <div>
-          <p class="text-[11px] font-bold text-slate-400 mb-1.5">자주 쓰는 재료 터치하여 넣기/빼기</p>
-          <div id="quick-fridge-presets" class="flex flex-wrap gap-1.5"></div>
-        </div>
-
-        <div class="pt-2 border-t border-slate-100">
-          <div class="flex justify-between items-center mb-2">
-            <span class="text-xs font-extrabold text-slate-700">현재 냉장고 속 재료 (터치하여 삭제)</span>
-            <button onclick="searchWithFridgeOn10000()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl font-extrabold shadow active:scale-95 transition">
-              🏆 보유 재료로 만개의레시피 인기검색
-            </button>
-          </div>
-          <div id="fridge-items-list" class="flex flex-wrap gap-1.5 min-h-[2.5rem] items-center"></div>
+          <button id="btn-mild-toggle" type="button" class="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 transition">
+            👶 안매운맛
+          </button>
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
-        <h3 class="font-extrabold text-slate-900 text-sm">🍳 냉장고 재료가 포함된 내 레시피북 메뉴</h3>
-        <div id="fridge-matched-recipes" class="space-y-2"></div>
+      <!-- 오늘 뭐 먹지 & 레시피 추가 배너 -->
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-4 text-white shadow-md flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="font-bold text-base">오늘 뭐 먹지? 🎲</h2>
+          <p class="text-xs text-blue-100 mt-0.5">현재 필터 조건 안에서 랜덤으로 골라드려요.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-random-pick" type="button" class="bg-white text-blue-700 px-3.5 py-2 rounded-xl font-bold text-xs shadow hover:bg-blue-50 active:scale-95 transition">랜덤 뽑기</button>
+          <button id="btn-add-recipe" type="button" class="bg-blue-800/70 hover:bg-blue-800 text-white border border-blue-400/40 px-3 py-2 rounded-xl font-bold text-xs active:scale-95 transition">+ 새 레시피</button>
+        </div>
       </div>
+
+      <!-- 레시피 리스트 -->
+      <div id="recipe-list" class="space-y-2.5"></div>
     </section>
 
-    <!-- 탭 3: 만개의레시피 추천순 1위 검색 + 원터치 복붙 계량 변환기 -->
-    <section id="tab-ai" class="space-y-4 hidden">
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="font-extrabold text-slate-900 text-base">🏆 만개의레시피 추천순 검색</h2>
-          <span class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md font-extrabold">API 키 불필요 · 무료</span>
-        </div>
-        <p class="text-xs text-slate-500 leading-relaxed">
-          <strong>m.10000recipe.com</strong>에서 추천수가 가장 많은 레시피를 찾아 인분 계산기 데이터로 자동 변환합니다.
-        </p>
-        <div class="flex space-x-2">
-          <input type="text" id="ai-query" onkeydown="if(event.key==='Enter') searchOnlineRecipe(false)" placeholder="요리명 또는 재료 입력 (예: 두부조림, 제육볶음)" class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
-          <button onclick="searchOnlineRecipe(false)" id="ai-search-btn" class="bg-emerald-600 text-white px-4 py-2.5 rounded-xl font-extrabold text-xs shrink-0 shadow active:scale-95 transition">🏆 인기검색</button>
-        </div>
-
-        <div class="flex flex-wrap gap-1.5 pt-1">
-          <button onclick="searchWithFridgeOn10000()" class="text-[11px] bg-cyan-50 border border-cyan-200 text-cyan-800 font-bold px-2.5 py-1 rounded-full">🧊 내 냉장고 재료로 인기검색</button>
-          <button onclick="quickAiSearch('두부조림')" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">#두부조림</button>
-          <button onclick="quickAiSearch('제육볶음')" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">#제육볶음</button>
-          <button onclick="quickAiSearch('소고기미역국')" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">#소고기미역국</button>
-          <button onclick="quickAiSearch('어묵볶음')" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">#어묵볶음</button>
-          <button onclick="quickAiSearch('시금치프리타타')" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">#시금치프리타타</button>
-        </div>
-      </div>
-
-      <!-- 검색 결과 및 TOP 5 표시 영역 -->
-      <div id="ai-result-box" class="hidden space-y-3"></div>
-
-      <!-- 만개의레시피 직접 복사·붙여넣기 자동 계량 변환기 (사이트 차단 시 100% 해결) -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-slate-800 text-xs">📋 만개의레시피 본문 붙여넣기 자동 계량 변환기</h3>
-          <a id="direct-10000-link" href="https://m.10000recipe.com/recipe/list.html?order=reco" target="_blank" class="text-[11px] text-emerald-600 font-extrabold underline">사이트 열기 ↗</a>
-        </div>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
-          만개의레시피에서 마음에 드는 레시피 화면을 길게 눌러 <strong>전체 선택 → 복사</strong>한 뒤 아래에 붙여넣으면 재료 수치와 조리법을 자동으로 뽑아줍니다.
-        </p>
-        <textarea id="paste-recipe-box" rows="3" placeholder="여기에 만개의레시피 페이지에서 복사한 내용을 붙여넣으세요..." class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
-        <button onclick="parsePasted10000Text()" class="w-full bg-slate-800 hover:bg-slate-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow active:scale-95 transition">
-          ✨ 붙여넣은 텍스트에서 계량 레시피 자동 추출하기
-        </button>
-      </div>
-    </section>
-
-    <!-- 탭 4: 요일별(월~일) 주간 식단 캘린더 -->
+    <!-- ==================== 2. 식단표 탭 ==================== -->
     <section id="tab-mealplan" class="space-y-4 hidden">
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div class="flex justify-between items-center">
+        <div class="flex items-center justify-between">
           <div>
-            <h2 class="font-extrabold text-slate-900 text-base">📅 주간 요일별 식단 캘린더</h2>
-            <p class="text-xs text-slate-500 mt-0.5">요일과 인분을 조절하면 장보기 합산 수량이 즉시 연동됩니다.</p>
+            <h2 class="font-bold text-slate-900 text-base">📅 우리 가족 식단표</h2>
+            <p class="text-xs text-slate-500 mt-0.5">인분을 조절하면 장보기 재료량이 즉시 반영됩니다.</p>
           </div>
-          <button onclick="clearMealPlan()" class="text-xs text-rose-500 font-bold px-2.5 py-1.5 hover:bg-rose-50 rounded-lg">전체 비우기</button>
+          <button id="btn-clear-meals" type="button" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-semibold transition">전체 비우기</button>
         </div>
-
-        <div id="day-filter-tabs" class="flex space-x-1.5 overflow-x-auto pb-1 scrollbar-none"></div>
-        <div id="selected-meals-list" class="space-y-2.5 pt-1"></div>
+        <div id="selected-meals-list" class="space-y-2.5"></div>
       </div>
     </section>
 
-    <!-- 탭 5: 장보기 합산 체크리스트 -->
+    <!-- ==================== 3. 장보기 합산 탭 ==================== -->
     <section id="tab-shopping" class="space-y-4 hidden">
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-extrabold text-slate-900 text-base">🛒 장보기 자동 합산 리스트</h2>
-            <p class="text-xs text-slate-500 mt-0.5">냉장고에 있는 재료는 🧊보유중 배지가 붙고 자동 체크됩니다.</p>
+            <h2 class="font-bold text-slate-900 text-base">🛒 장보기 통합 체크리스트</h2>
+            <p id="shopping-summary" class="text-xs text-slate-500 mt-0.5">선택한 식단의 재료가 단위별로 합산됩니다.</p>
           </div>
-          <button onclick="copyShoppingList()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-3 py-1.5 rounded-xl font-bold shrink-0">📋 카톡 공유 복사</button>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-copy-shopping" type="button" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg font-semibold transition">📋 미구매 복사</button>
+            <button id="btn-reset-checks" type="button" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-2.5 py-1.5 rounded-lg font-semibold transition">체크 해제</button>
+          </div>
         </div>
-
-        <div class="flex space-x-2 pt-1">
-          <input type="text" id="custom-item-input" onkeydown="if(event.key==='Enter') addCustomShoppingItem()" placeholder="기타 장볼 생필품 추가 (예: 우유 1팩, 키친타올)" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
-          <button onclick="addCustomShoppingItem()" class="bg-slate-800 text-white px-3 py-2 rounded-xl text-xs font-bold shrink-0">추가</button>
-        </div>
-
-        <div id="shopping-items" class="divide-y divide-slate-100 pt-1"></div>
+        <div id="shopping-items" class="space-y-3"></div>
       </div>
     </section>
 
   </main>
 
-  <!-- 하단 앱 네비게이션 바 (5탭 구성) -->
+  <!-- 하단 네비게이션 -->
   <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 z-30 shadow-lg" style="padding-bottom: env(safe-area-inset-bottom);">
-    <div class="max-w-md mx-auto grid grid-cols-5 py-2">
-      <button onclick="switchTab('recipes')" id="nav-recipes" class="flex flex-col items-center text-blue-600 relative">
-        <span class="text-lg">🍲</span>
-        <span class="text-[10px] font-bold mt-0.5">레시피북</span>
+    <div class="max-w-lg mx-auto flex justify-around py-2 px-4">
+      <button data-tab="recipes" id="nav-recipes" type="button" class="nav-btn flex flex-col items-center text-blue-600 px-4 py-1 rounded-xl transition">
+        <span class="text-xl leading-none">🍲</span>
+        <span class="text-[11px] font-semibold mt-1">레시피</span>
       </button>
-      <button onclick="switchTab('fridge')" id="nav-fridge" class="flex flex-col items-center text-slate-400 relative">
-        <span class="text-lg">🧊</span>
-        <span class="text-[10px] font-bold mt-0.5">냉장고</span>
-        <span id="fridge-badge" class="hidden absolute top-0 right-4 bg-cyan-600 text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+      <button data-tab="mealplan" id="nav-mealplan" type="button" class="nav-btn relative flex flex-col items-center text-slate-400 px-4 py-1 rounded-xl transition">
+        <span class="text-xl leading-none">📅</span>
+        <span class="text-[11px] font-semibold mt-1">식단표</span>
+        <span id="badge-meals" class="hidden absolute top-0 right-1.5 bg-blue-600 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
       </button>
-      <button onclick="switchTab('ai')" id="nav-ai" class="flex flex-col items-center text-slate-400 relative">
-        <span class="text-lg">🏆</span>
-        <span class="text-[10px] font-bold mt-0.5">만개의검색</span>
-      </button>
-      <button onclick="switchTab('mealplan')" id="nav-mealplan" class="flex flex-col items-center text-slate-400 relative">
-        <span class="text-lg">📅</span>
-        <span class="text-[10px] font-bold mt-0.5">주간식단</span>
-        <span id="meal-badge" class="hidden absolute top-0 right-4 bg-blue-600 text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">0</span>
-      </button>
-      <button onclick="switchTab('shopping')" id="nav-shopping" class="flex flex-col items-center text-slate-400 relative">
-        <span class="text-lg">🛒</span>
-        <span class="text-[10px] font-bold mt-0.5">장보기</span>
+      <button data-tab="shopping" id="nav-shopping" type="button" class="nav-btn relative flex flex-col items-center text-slate-400 px-4 py-1 rounded-xl transition">
+        <span class="text-xl leading-none">🛒</span>
+        <span class="text-[11px] font-semibold mt-1">장보기</span>
+        <span id="badge-shopping" class="hidden absolute top-0 right-1.5 bg-emerald-600 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
       </button>
     </div>
   </nav>
 
-  <!-- 모달 1: Firebase 클라우드 동기화 설정 -->
-  <div id="settings-modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-        <h3 class="font-extrabold text-base text-slate-900">⚙️ 클라우드 동기화 & 캐시 설정</h3>
-        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
-      </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">1. 우리 가족 공유 방 코드 (Room ID)</label>
-          <input type="text" id="input-room-id" placeholder="예: home-kitchen-sync" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none">
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">2. Firebase Config 코드 붙여넣기</label>
-          <textarea id="input-firebase-config" placeholder="const firebaseConfig = { apiKey: '...', projectId: '...' };" rows="4" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="copyShareBundle()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-bold text-xs">📋 가족 공유코드 복사</button>
-        <button onclick="resetToDefaultRecipes()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 py-2.5 rounded-xl font-bold text-xs">🔄 기본 레시피로 복구</button>
-      </div>
-
-      <div class="flex space-x-2 pt-1">
-        <button onclick="saveSettings()" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-extrabold text-sm shadow hover:bg-blue-700">설정 저장 및 연동하기</button>
-        <button onclick="closeSettings()" class="px-4 bg-slate-100 text-slate-600 py-3 rounded-xl font-bold text-sm">닫기</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 모달 2: 레시피 상세, 요일 선택 및 인분 비례 계량기 -->
-  <div id="recipe-modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+  <!-- ==================== 레시피 상세/계량 모달 ==================== -->
+  <div id="recipe-modal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
     <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
       <div id="recipe-modal-content"></div>
     </div>
   </div>
 
-  <!-- 모달 3: 새 레시피 직접 추가 -->
-  <div id="add-recipe-modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
-    <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-3 shadow-2xl">
-      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-        <h3 class="font-extrabold text-base text-slate-900">📝 나만의 레시피 등록</h3>
-        <button onclick="closeAddRecipeModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">✕</button>
+  <!-- ==================== 레시피 추가/수정 모달 ==================== -->
+  <div id="editor-modal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 hidden flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="editor-title" class="font-bold text-lg text-slate-900">새 레시피 등록</h3>
+        <button id="btn-close-editor" type="button" class="text-slate-400 hover:text-slate-600 text-lg p-1">✕</button>
       </div>
-      <div class="space-y-2.5 text-xs">
-        <input type="text" id="new-name" placeholder="요리 이름 (예: 소고기미역국)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm outline-none">
+      <form id="recipe-form" class="space-y-3 text-sm">
+        <input type="hidden" id="edit-id">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">요리 이름 *</label>
+          <input id="edit-name" type="text" required placeholder="예: 소고기 미역국" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
         <div class="grid grid-cols-3 gap-2">
-          <select id="new-category" class="border border-slate-300 rounded-xl px-2.5 py-2 text-xs outline-none bg-white">
-            <option value="한식">한식</option>
-            <option value="일식">일식</option>
-            <option value="아시안">아시안</option>
-            <option value="양식">양식</option>
-          </select>
-          <input type="number" id="new-servings" value="2" min="1" max="10" placeholder="기본 인분" class="border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none">
-          <label class="flex items-center justify-center space-x-1.5 border border-slate-300 rounded-xl px-2 py-2 cursor-pointer">
-            <input type="checkbox" id="new-spicy" class="rounded text-rose-500">
-            <span>매운 요리🌶️</span>
-          </label>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">카테고리</label>
+            <select id="edit-category" class="w-full border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white outline-none">
+              <option value="한식">한식</option>
+              <option value="일식">일식</option>
+              <option value="아시안">아시안</option>
+              <option value="양식">양식</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">기본 인분</label>
+            <input id="edit-servings" type="number" min="1" max="10" value="2" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">조리시간</label>
+            <input id="edit-time" type="text" value="20분" placeholder="20분" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs outline-none">
+          </div>
         </div>
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+          <input id="edit-spicy" type="checkbox" class="w-4 h-4 rounded text-blue-600">
+          <span>매운 요리 🌶️ (아이용 안매운맛 필터에서 제외)</span>
+        </label>
+
+        <!-- 재료 입력 목록 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">필요 재료 *</label>
+            <button id="btn-add-ing-row" type="button" class="text-xs text-blue-600 font-semibold hover:underline">+ 재료 추가</button>
+          </div>
+          <div id="edit-ingredients-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- 조리 순서 -->
         <div>
-          <label class="block font-bold text-slate-700 mb-1">재료 입력 (줄바꿈으로 구분: 재료명 수량 단위)</label>
-          <textarea id="new-ingredients" rows="4" placeholder="소고기 200 g&#10;미역 20 g&#10;국간장 2 큰술&#10;다진마늘 1 큰술" class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none"></textarea>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">조리 순서 (줄바꿈으로 단계 구분)</label>
+          <textarea id="edit-steps" rows="3" placeholder="1단계 내용을 적고 엔터를 누르세요&#10;2단계 내용..." class="w-full border border-slate-300 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
         </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">조리 순서 (줄바꿈으로 구분)</label>
-          <textarea id="new-steps" rows="3" placeholder="불린 미역과 소고기를 참기름에 볶습니다.&#10;물을 붓고 20분간 푹 끓인 뒤 국간장으로 간을 맞춥니다." class="w-full border border-slate-300 rounded-xl p-2.5 text-xs outline-none"></textarea>
+
+        <div class="flex gap-2 pt-2">
+          <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-bold text-sm shadow transition">저장하기</button>
+          <button id="btn-cancel-editor" type="button" class="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-semibold text-sm transition">취소</button>
         </div>
-      </div>
-      <button onclick="saveCustomRecipe()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-extrabold text-sm shadow">레시피북에 저장하기</button>
+      </form>
     </div>
   </div>
 
-  <script>
-    const DAYS_OF_WEEK = ['월', '화', '수', '목', '금', '토', '일'];
-    const FRIDGE_PRESETS = ['계란', '두부', '양파', '대파', '다진마늘', '애호박', '감자', '양배추', '김치', '삼겹살', '차돌박이', '소고기', '닭고기', '우유', '슬라이스치즈', '진간장', '고추장', '된장', '굴소스'];
+  <!-- ==================== 설정 & 백업 모달 ==================== -->
+  <div id="settings-modal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-900">⚙️ 동기화 & 데이터 관리</h3>
+        <button id="btn-close-settings" type="button" class="text-slate-400 hover:text-slate-600 text-lg p-1">✕</button>
+      </div>
 
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">우리 가족 방 코드 (Firestore 문서 ID)</label>
+          <input type="text" id="input-room-id" value="home-kitchen-sync" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Firebase Config (안전한 JSON 파서 적용)</label>
+          <textarea id="input-firebase-config" placeholder='{"apiKey":"...","projectId":"..."}' rows="4" class="w-full border border-slate-300 rounded-xl p-2 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+          <p class="text-[11px] text-slate-500 mt-1">const firebaseConfig = { ... } 형태도 안전하게 자동 변환됩니다.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-save-settings" type="button" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl font-bold text-xs shadow transition">Firebase 연결 저장</button>
+          <button id="btn-clear-firebase" type="button" class="px-3 bg-slate-100 hover:bg-slate-200 text-slate-600 py-2.5 rounded-xl font-semibold text-xs transition">연결 해제</button>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-200 pt-3 space-y-2">
+        <h4 class="text-xs font-bold text-slate-700">💾 로컬 데이터 백업 / 복원</h4>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-json" type="button" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">📤 JSON 내보내기</button>
+          <label class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold text-center cursor-pointer transition">
+            📥 JSON 불러오기
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 인앱 확인 모달 ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xs p-5 space-y-4 shadow-2xl">
+      <h3 id="confirm-title" class="font-bold text-base text-slate-900">확인</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex gap-2">
+        <button id="btn-confirm-cancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">취소</button>
+        <button id="btn-confirm-ok" type="button" class="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold text-xs">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl hidden max-w-[90vw] text-center transition"></div>
+
+  <script>
+    // ==================== 안전한 유틸리티 ====================
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+      } catch (e) {
+        console.warn('localStorage write failed:', e);
+      }
+    }
+
+    function formatAmount(num) {
+      const rounded = Math.round(Number(num) * 100) / 100;
+      return Number.isInteger(rounded) ? String(rounded) : String(Math.round(rounded * 10) / 10);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    let pendingConfirmAction = null;
+    function showConfirm(title, message, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      pendingConfirmAction = onOk;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirm() {
+      pendingConfirmAction = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    // eval() 없이 Firebase Config 문자열을 안전하게 파싱
+    function parseFirebaseConfig(raw) {
+      const trimmed = (raw || '').trim();
+      if (!trimmed) return null;
+      const braceMatch = trimmed.match(/\{[\s\S]*\}/);
+      if (!braceMatch) throw new Error('중괄호 { ... } 형식을 찾을 수 없습니다.');
+      let jsonLike = braceMatch[0]
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/([{,]\s*)([a-zA-Z0-9_$]+)\s*:/g, '$1"$2":')
+        .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"')
+        .replace(/,\s*([}\]])/g, '$1');
+      const parsed = JSON.parse(jsonLike);
+      if (!parsed.apiKey || !parsed.projectId) {
+        throw new Error('apiKey와 projectId 필드가 필요합니다.');
+      }
+      return parsed;
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return fallbackCopy(text);
+    }
+
+    function fallbackCopy(text) {
+      return new Promise((resolve, reject) => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          document.body.removeChild(ta);
+        }
+      });
+    }
+
+    // ==================== 기본 데이터 & 상태 ====================
     const defaultRecipes = [
       {
         id: 'r1', name: '차돌된장찌개', category: '한식', servings: 2, time: '20분', spicy: true,
         ingredients: [
-          { name: '차돌박이', amount: 150, unit: 'g' },
-          { name: '된장', amount: 2, unit: '큰술' },
-          { name: '고추장', amount: 0.5, unit: '큰술' },
-          { name: '두부', amount: 0.5, unit: '모' },
-          { name: '애호박', amount: 0.5, unit: '개' },
-          { name: '양파', amount: 0.5, unit: '개' },
-          { name: '대파', amount: 0.5, unit: '대' },
-          { name: '다진마늘', amount: 1, unit: '큰술' }
+          { name: '차돌박이', amount: 150, unit: 'g', category: '육류/해산물' },
+          { name: '된장', amount: 2, unit: '큰술', category: '양념/소스' },
+          { name: '애호박', amount: 0.5, unit: '개', category: '채소' },
+          { name: '두부', amount: 0.5, unit: '모', category: '기타' },
+          { name: '양파', amount: 0.5, unit: '개', category: '채소' },
+          { name: '대파', amount: 0.5, unit: '대', category: '채소' }
         ],
-        steps: [
-          '냄비에 차돌박이를 살짝 볶아 기름을 낸 뒤 다진마늘을 넣고 향을 냅니다.',
-          '쌀뜨물(또는 물) 500ml를 붓고 된장 2큰술, 고추장 0.5큰술을 풀어 끓입니다.',
-          '깍둑썰기한 애호박, 양파, 두부를 넣고 10분간 중불에서 끓인 뒤 대파를 올려 완성합니다.'
-        ]
+        steps: ['뚝배기에 차돌박이를 살짝 볶아 기름을 냅니다.', '쌀뜨물(또는 물) 500ml와 된장을 풀어 끓입니다.', '애호박, 양파, 두부를 넣고 중불에서 12분간 끓인 뒤 대파로 마무리합니다.']
       },
       {
-        id: 'r2', name: '규동 (일본식 소고기덮밥)', category: '일식', servings: 2, time: '15분', spicy: false,
+        id: 'r2', name: '규동 (소고기 덮밥)', category: '일식', servings: 2, time: '15분', spicy: false,
         ingredients: [
-          { name: '소고기 불고기용', amount: 250, unit: 'g' },
-          { name: '양파', amount: 1, unit: '개' },
-          { name: '진간장', amount: 3, unit: '큰술' },
-          { name: '맛술', amount: 2, unit: '큰술' },
-          { name: '설탕', amount: 1.5, unit: '큰술' },
-          { name: '계란', amount: 2, unit: '개' },
-          { name: '대파', amount: 0.5, unit: '대' }
+          { name: '소고기 불고기용', amount: 200, unit: 'g', category: '육류/해산물' },
+          { name: '양파', amount: 1, unit: '개', category: '채소' },
+          { name: '진간장', amount: 3, unit: '큰술', category: '양념/소스' },
+          { name: '설탕', amount: 1.5, unit: '큰술', category: '양념/소스' },
+          { name: '계란', amount: 2, unit: '개', category: '기타' }
         ],
-        steps: [
-          '냄비에 물 150ml, 진간장, 맛술, 설탕을 넣고 채 썬 양파를 넣어 숨이 죽을 때까지 끓입니다.',
-          '한입 크기로 썬 소고기를 넣고 핏기가 사라질 때까지 중불에서 졸이듯 익힙니다.',
-          '따뜻한 밥 위에 고기와 양파, 국물을 넉넉히 얹고 계란 노른자와 송송 썬 대파를 올립니다.'
-        ]
+        steps: ['팬에 물 150ml, 진간장, 설탕과 채 썬 양파를 넣고 투명해질 때까지 끓입니다.', '소고기를 넣고 익힌 뒤 밥 위에 넉넉히 올리고 반숙 계란을 얹습니다.']
       },
       {
-        id: 'r3', name: '밀푀유나베', category: '한식', servings: 3, time: '25분', spicy: false,
+        id: 'r3', name: '밀푀유나베', category: '일식', servings: 3, time: '30분', spicy: false,
         ingredients: [
-          { name: '소고기 샤브샤브용', amount: 300, unit: 'g' },
-          { name: '알배기배추', amount: 1, unit: '포기' },
-          { name: '깻잎', amount: 20, unit: '장' },
-          { name: '숙주', amount: 200, unit: 'g' },
-          { name: '표고버섯', amount: 2, unit: '개' },
-          { name: '청경채', amount: 3, unit: '포기' },
-          { name: '국간장', amount: 2, unit: '큰술' }
+          { name: '소고기 샤브샤브용', amount: 300, unit: 'g', category: '육류/해산물' },
+          { name: '알배기배추', amount: 1, unit: '포기', category: '채소' },
+          { name: '깻잎', amount: 20, unit: '장', category: '채소' },
+          { name: '숙주', amount: 200, unit: 'g', category: '채소' },
+          { name: '표고버섯', amount: 2, unit: '개', category: '채소' }
         ],
-        steps: [
-          '배추잎 → 깻잎 → 소고기 → 배추잎 순으로 겹겹이 쌓아 5cm 길이로 4등분합니다.',
-          '전골냄비 바닥에 숙주와 청경채를 깔고, 잘라둔 배추·소고기를 가장자리부터 둥글게 돌려 담습니다.',
-          '가운데 표고버섯을 올리고 멸치다시마 육수(물+국간장)를 부어 고기가 익을 때까지 끓입니다.'
-        ]
+        steps: ['배추 → 깻잎 → 소고기 순으로 겹겹이 쌓아 냄비 높이에 맞게 자릅니다.', '전골냄비 바닥에 숙주를 깔고 단면이 보이게 빙 둘러 담은 뒤 멸치다시마 육수를 부어 끓입니다.']
       },
       {
-        id: 'r4', name: '동파육 소스 가지볶음', category: '아시안', servings: 2, time: '15분', spicy: false,
+        id: 'r4', name: '동파육 소스 가지볶음', category: '아시안', servings: 2, time: '20분', spicy: false,
         ingredients: [
-          { name: '가지', amount: 2, unit: '개' },
-          { name: '다진 돼지고기', amount: 150, unit: 'g' },
-          { name: '굴소스', amount: 1.5, unit: '큰술' },
-          { name: '진간장', amount: 1, unit: '큰술' },
-          { name: '설탕', amount: 1, unit: '큰술' },
-          { name: '다진마늘', amount: 1, unit: '큰술' },
-          { name: '대파', amount: 0.5, unit: '대' }
+          { name: '가지', amount: 2, unit: '개', category: '채소' },
+          { name: '다진 돼지고기', amount: 150, unit: 'g', category: '육류/해산물' },
+          { name: '굴소스', amount: 1.5, unit: '큰술', category: '양념/소스' },
+          { name: '진간장', amount: 1, unit: '큰술', category: '양념/소스' },
+          { name: '대파', amount: 0.5, unit: '대', category: '채소' }
         ],
-        steps: [
-          '가지는 어슷하게 큼직히 썰어 팬에 기름을 살짝 두르고 노릇하게 먼저 구워냅니다.',
-          '팬에 대파와 다진마늘을 볶아 파기름을 낸 뒤 다진 돼지고기를 넣고 바짝 볶습니다.',
-          '굴소스, 진간장, 설탕, 물 3큰술을 넣고 구운 가지를 함께 넣어 소스가 배도록 센 불에서 볶아냅니다.'
-        ]
+        steps: ['가지는 한입 크기로 썰어 기름 두른 팬에 노릇하게 먼저 구워 빼둡니다.', '다진 돼지고기와 파기름을 볶다가 굴소스·진간장·물 약간을 넣고 가지를 합쳐 윤기 나게 졸입니다.']
       },
       {
-        id: 'r5', name: '쿵팟퐁커리 (태국식 새우커리)', category: '아시안', servings: 2, time: '20분', spicy: false,
+        id: 'r5', name: '쿵팟퐁커리', category: '아시안', servings: 2, time: '25분', spicy: false,
         ingredients: [
-          { name: '칵테일새우', amount: 15, unit: '마리' },
-          { name: '카레가루', amount: 2, unit: '큰술' },
-          { name: '코코넛밀크(또는 우유)', amount: 180, unit: 'ml' },
-          { name: '계란', amount: 2, unit: '개' },
-          { name: '양파', amount: 0.5, unit: '개' },
-          { name: '파프리카', amount: 0.5, unit: '개' },
-          { name: '굴소스', amount: 1, unit: '큰술' }
+          { name: '새우살', amount: 200, unit: 'g', category: '육류/해산물' },
+          { name: '계란', amount: 2, unit: '개', category: '기타' },
+          { name: '카레가루', amount: 2, unit: '큰술', category: '양념/소스' },
+          { name: '우유 (또는 코코넛밀크)', amount: 150, unit: 'ml', category: '기타' },
+          { name: '양파', amount: 0.5, unit: '개', category: '채소' }
         ],
-        steps: [
-          '팬에 버터나 식용유를 두르고 다진마늘, 양파, 파프리카, 새우를 넣고 노릇하게 볶습니다.',
-          '우유(또는 코코넛밀크)와 카레가루, 굴소스를 넣고 약불에서 걸쭉해질 때까지 끓입니다.',
-          '불을 끄기 직전 풀어둔 계란물을 원을 그리며 붓고 부드럽게 저어 스크램블 형태로 완성합니다.'
-        ]
-      },
-      {
-        id: 'r6', name: '안 매운 아이용 순두부찌개', category: '한식', servings: 2, time: '15분', spicy: false,
-        ingredients: [
-          { name: '순두부', amount: 1, unit: '봉' },
-          { name: '다진 소고기', amount: 80, unit: 'g' },
-          { name: '애호박', amount: 0.3, unit: '개' },
-          { name: '양파', amount: 0.3, unit: '개' },
-          { name: '계란', amount: 1, unit: '개' },
-          { name: '국간장', amount: 1, unit: '큰술' },
-          { name: '참기름', amount: 1, unit: '큰술' }
-        ],
-        steps: [
-          '냄비에 참기름을 두르고 다진 소고기와 잘게 썬 애호박, 양파를 달달 볶습니다.',
-          '물 300ml를 붓고 끓어오르면 순두부를 큼직하게 숟가락으로 떠 넣습니다.',
-          '국간장으로 간을 맞추고 마지막에 계란을 풀어 넣어 부드럽게 끓여냅니다.'
-        ]
+        steps: ['양파와 새우를 볶은 뒤 카레가루와 우유(코코넛밀크)를 넣어 끓입니다.', '약불로 줄이고 풀어둔 계란을 천천히 둘러 부드러운 스크램블 형태로 마무리합니다.']
       }
     ];
 
-    function normalizeRecipe(r, idx) {
-      if (!r || typeof r !== 'object') return defaultRecipes[0];
-      const rawName = r.name || r.title || r.menuName || '';
-      let fallbackName = '이름 없는 메뉴';
-      const firstIng = r.ingredients?.[0]?.name || '';
-      if (firstIng.includes('차돌')) fallbackName = '차돌된장찌개';
-      else if (firstIng.includes('불고기') || firstIng.includes('소고기')) fallbackName = '소고기 요리';
-      else if (firstIng.includes('가지')) fallbackName = '가지볶음';
-      else if (firstIng.includes('새우')) fallbackName = '새우 요리';
-
-      const cleanServings = Number(r.servings || r.baseServings || r.serving || 2);
-      const validServings = isNaN(cleanServings) || cleanServings <= 0 ? 2 : cleanServings;
-
-      const cleanIngredients = Array.isArray(r.ingredients) ? r.ingredients.map(ing => {
-        const rawAmt = Number(ing.amount ?? ing.qty ?? ing.quantity ?? 1);
-        return {
-          name: String(ing.name || ing.item || '재료').trim(),
-          amount: isNaN(rawAmt) || rawAmt <= 0 ? 1 : rawAmt,
-          unit: String(ing.unit || '개').trim()
-        };
-      }) : [];
-
-      return {
-        id: String(r.id || ('r_' + idx + '_' + Date.now())),
-        name: String(rawName || fallbackName).trim(),
-        category: String(r.category || '한식').trim(),
-        servings: validServings,
-        time: String(r.time || r.cookTime || '20분').trim(),
-        spicy: Boolean(r.spicy ?? r.isSpicy ?? false),
-        thumb: r.thumb || '',
-        sourceUrl: r.sourceUrl || '',
-        recommendCount: r.recommendCount || '',
-        ingredients: cleanIngredients,
-        steps: Array.isArray(r.steps) ? r.steps.map(s => String(s)) : ['재료를 준비해 조리합니다.']
-      };
-    }
-
-    function normalizeRecipeList(list) {
-      if (!Array.isArray(list) || list.length === 0) return defaultRecipes;
-      const normalized = list.map((item, idx) => normalizeRecipe(item, idx));
-      const allBroken = normalized.every(r => !list.find(o => o.name || o.title));
-      return allBroken ? defaultRecipes : normalized;
-    }
-
-    function getTodayKoreanDay() {
-      const map = ['일', '월', '화', '수', '목', '금', '토'];
-      return map[new Date().getDay()];
-    }
-
-    let recipes = normalizeRecipeList(JSON.parse(localStorage.getItem('kitchen_recipes_v2') || 'null'));
-    let selectedMeals = JSON.parse(localStorage.getItem('kitchen_meals_v2') || '[]');
-    let shoppingChecked = JSON.parse(localStorage.getItem('kitchen_checked_v2') || '{}');
-    let customShoppingItems = JSON.parse(localStorage.getItem('kitchen_custom_items_v2') || '[]');
-    let fridgeItems = JSON.parse(localStorage.getItem('kitchen_fridge_v2') || '["계란", "양파", "대파", "다진마늘"]');
-    let recipe10000Cache = JSON.parse(localStorage.getItem('kitchen_10000_cache_v3') || '{}');
-
-    let currentFilter = '전체';
-    let currentDayFilter = '전체';
+    let recipes = safeStorageGet('kitchen_recipes_v2', null) || safeStorageGet('kitchen_recipes', defaultRecipes);
+    // 구버전 '한ish' 오타 자동 보정
+    recipes = recipes.map(r => r.category === '한ish' ? { ...r, category: '한식' } : r);
+    let selectedMeals = safeStorageGet('kitchen_meals_v2', null) || safeStorageGet('kitchen_meals', []);
+    let shoppingChecked = safeStorageGet('kitchen_shopping_checked_v2', null) || safeStorageGet('kitchen_shopping_checked', {});
+    let currentCategory = '전체';
+    let mildOnly = false;
+    let searchQuery = '';
     let db = null;
-    let isRemoteUpdating = false;
-    let roomId = localStorage.getItem('kitchen_room_id') || 'home-kitchen-sync';
-    let currentTopCandidates = [];
+    let unsubscribeSnapshot = null;
+    let roomId = '';
+    try { roomId = localStorage.getItem('kitchen_room_id') || 'home-kitchen-sync'; } catch (e) { roomId = 'home-kitchen-sync'; }
 
-    document.getElementById('input-room-id').value = roomId;
-    document.getElementById('input-firebase-config').value = localStorage.getItem('kitchen_firebase_config') || '';
-
-    function isIngredientInFridge(ingName) {
-      const clean = String(ingName || '').trim().toLowerCase();
-      if (!clean) return false;
-      return fridgeItems.some(f => {
-        const fc = f.trim().toLowerCase();
-        return fc && (clean.includes(fc) || fc.includes(clean));
-      });
-    }
-
-    function getFridgeMatchCount(recipe) {
-      if (!recipe || !Array.isArray(recipe.ingredients)) return 0;
-      return recipe.ingredients.filter(i => isIngredientInFridge(i.name)).length;
-    }
-
-    function parseFirebaseConfig(raw) {
-      if (!raw) return null;
-      try {
-        return JSON.parse(raw);
-      } catch (e) {
-        const extract = (key) => {
-          const regex = new RegExp(key + '\\s*:\\s*["\']([^"\']+)["\']');
-          const match = raw.match(regex);
-          return match ? match[1] : undefined;
-        };
-        const apiKey = extract('apiKey');
-        const projectId = extract('projectId');
-        if (!apiKey || !projectId) return null;
-        return {
-          apiKey,
-          authDomain: extract('authDomain') || (projectId + '.firebaseapp.com'),
-          projectId,
-          storageBucket: extract('storageBucket'),
-          messagingSenderId: extract('messagingSenderId'),
-          appId: extract('appId')
-        };
-      }
-    }
-
+    // ==================== Firebase 초기화 ====================
     function initFirebase() {
-      const rawConfig = localStorage.getItem('kitchen_firebase_config');
-      const config = parseFirebaseConfig(rawConfig);
-      if (!config) return;
+      let configStr = '';
+      try { configStr = localStorage.getItem('kitchen_firebase_config') || ''; } catch (e) {}
+      if (!configStr) return;
 
       try {
+        const config = parseFirebaseConfig(configStr);
+        if (!config) return;
+        if (typeof firebase === 'undefined') {
+          showToast('Firebase SDK를 불러오지 못해 로컬 모드로 동작합니다.');
+          return;
+        }
         if (!firebase.apps.length) {
           firebase.initializeApp(config);
         }
         db = firebase.firestore();
-        document.getElementById('sync-badge').className = 'text-xs px-2.5 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center space-x-1';
-        document.getElementById('sync-dot').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-        document.getElementById('sync-text').textContent = '실시간 동기화 중';
-        document.getElementById('room-label').textContent = '방 코드: ' + roomId;
+        const badge = document.getElementById('sync-status');
+        badge.textContent = '🔥 실시간 동기화';
+        badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-semibold';
 
-        db.collection('kitchen_rooms').doc(roomId).onSnapshot((doc) => {
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
+        unsubscribeSnapshot = db.collection('kitchen_rooms').doc(roomId).onSnapshot((doc) => {
           if (doc.exists) {
-            isRemoteUpdating = true;
             const data = doc.data();
-            if (Array.isArray(data.recipes) && data.recipes.length > 0) {
-              recipes = normalizeRecipeList(data.recipes);
-            }
+            if (Array.isArray(data.recipes)) recipes = data.recipes;
             if (Array.isArray(data.selectedMeals)) selectedMeals = data.selectedMeals;
-            if (data.shoppingChecked) shoppingChecked = data.shoppingChecked;
-            if (Array.isArray(data.customShoppingItems)) customShoppingItems = data.customShoppingItems;
-            if (Array.isArray(data.fridgeItems)) fridgeItems = data.fridgeItems;
-
-            saveToLocalOnly();
+            if (data.shoppingChecked && typeof data.shoppingChecked === 'object') {
+              shoppingChecked = data.shoppingChecked;
+            }
+            persistLocal();
             renderAll();
-            isRemoteUpdating = false;
-          } else {
-            syncToCloud();
           }
+        }, (err) => {
+          console.error('Firestore snapshot error:', err);
+          showToast('클라우드 동기화 오류: 권한 설정을 확인해 주세요.');
         });
-      } catch (err) {
-        console.error('Firebase 초기화 실패:', err);
+      } catch (e) {
+        console.error('Firebase init error:', e);
+        showToast('Firebase 설정 오류: ' + e.message);
       }
     }
 
-    function saveToLocalOnly() {
-      localStorage.setItem('kitchen_recipes_v2', JSON.stringify(recipes));
-      localStorage.setItem('kitchen_meals_v2', JSON.stringify(selectedMeals));
-      localStorage.setItem('kitchen_checked_v2', JSON.stringify(shoppingChecked));
-      localStorage.setItem('kitchen_custom_items_v2', JSON.stringify(customShoppingItems));
-      localStorage.setItem('kitchen_fridge_v2', JSON.stringify(fridgeItems));
+    function persistLocal() {
+      safeStorageSet('kitchen_recipes_v2', recipes);
+      safeStorageSet('kitchen_meals_v2', selectedMeals);
+      safeStorageSet('kitchen_shopping_checked_v2', shoppingChecked);
     }
 
     function syncToCloud() {
-      saveToLocalOnly();
-      renderAll();
-      if (db && !isRemoteUpdating) {
+      persistLocal();
+      if (db) {
         db.collection('kitchen_rooms').doc(roomId).set({
           recipes,
           selectedMeals,
           shoppingChecked,
-          customShoppingItems,
-          fridgeItems,
           updatedAt: new Date().toISOString()
-        }, { merge: true }).catch(e => console.error('클라우드 저장 실패:', e));
+        }, { merge: true }).catch(err => console.warn('Cloud sync failed:', err));
       }
     }
 
-    function resetToDefaultRecipes() {
-      if (!confirm('깨진 데이터를 모두 정리하고 초기 샘플 레시피 6종으로 깔끔하게 복구할까요?')) return;
-      recipes = [...defaultRecipes];
-      selectedMeals = [];
-      shoppingChecked = {};
-      syncToCloud();
-      closeSettings();
-      alert('기본 레시피로 깨끗하게 복구되었습니다!');
-    }
-
-    function renderAll() {
-      renderRecipes();
-      renderFridgeTab();
-      renderMealPlan();
-      renderShoppingList();
-      updateBadges();
-    }
-
-    function updateBadges() {
-      const mealBadge = document.getElementById('meal-badge');
-      if (selectedMeals.length > 0) {
-        mealBadge.textContent = selectedMeals.length;
-        mealBadge.classList.remove('hidden');
-      } else {
-        mealBadge.classList.add('hidden');
-      }
-
-      const fridgeBadge = document.getElementById('fridge-badge');
-      if (fridgeItems.length > 0) {
-        fridgeBadge.textContent = fridgeItems.length;
-        fridgeBadge.classList.remove('hidden');
-      } else {
-        fridgeBadge.classList.add('hidden');
-      }
-    }
-
+    // ==================== 탭 & 필터 ====================
     function switchTab(tab) {
-      ['recipes', 'fridge', 'ai', 'mealplan', 'shopping'].forEach(t => {
-        document.getElementById('tab-' + t).classList.add('hidden');
-        document.getElementById('nav-' + t).className = 'flex flex-col items-center text-slate-400 relative';
+      ['recipes', 'mealplan', 'shopping'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById(`nav-${t}`);
+        nav.classList.toggle('text-blue-600', t === tab);
+        nav.classList.toggle('text-slate-400', t !== tab);
       });
-      document.getElementById('tab-' + tab).classList.remove('hidden');
-      document.getElementById('nav-' + tab).className = 'flex flex-col items-center text-blue-600 relative';
-      renderAll();
-    }
-
-    function setFilter(cat) {
-      currentFilter = cat;
-      document.querySelectorAll('.cat-btn').forEach(btn => {
-        if (btn.dataset.cat === cat) {
-          btn.className = 'cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shrink-0 shadow-sm';
-        } else {
-          btn.className = 'cat-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-600 shrink-0';
-        }
-      });
-      renderRecipes();
+      if (tab === 'mealplan') renderMealPlan();
+      if (tab === 'shopping') renderShoppingList();
     }
 
     function getFilteredRecipes() {
-      const q = (document.getElementById('recipe-search').value || '').trim().toLowerCase();
-      let list = recipes.map(normalizeRecipe).filter(r => {
-        const matchCat = currentFilter === '전체'
-          ? true
-          : currentFilter === '안매움'
-            ? !r.spicy
-            : currentFilter === '냉장고가능'
-              ? getFridgeMatchCount(r) > 0
-              : r.category.includes(currentFilter);
-        const matchQuery = !q
-          || r.name.toLowerCase().includes(q)
-          || r.ingredients.some(i => i.name.toLowerCase().includes(q));
-        return matchCat && matchQuery;
+      const q = searchQuery.trim().toLowerCase();
+      return recipes.filter(r => {
+        if (currentCategory !== '전체' && r.category !== currentCategory) return false;
+        if (mildOnly && r.spicy) return false;
+        if (q) {
+          const inName = r.name.toLowerCase().includes(q);
+          const inIng = (r.ingredients || []).some(i => i.name.toLowerCase().includes(q));
+          if (!inName && !inIng) return false;
+        }
+        return true;
       });
-
-      if (currentFilter === '냉장고가능') {
-        list.sort((a, b) => getFridgeMatchCount(b) - getFridgeMatchCount(a));
-      }
-      return list;
     }
 
+    function updateBadges() {
+      const mBadge = document.getElementById('badge-meals');
+      mBadge.textContent = selectedMeals.length;
+      mBadge.classList.toggle('hidden', selectedMeals.length === 0);
+
+      const agg = aggregateShoppingItems();
+      const uncheckedCount = agg.filter(item => !shoppingChecked[item.key]).length;
+      const sBadge = document.getElementById('badge-shopping');
+      sBadge.textContent = uncheckedCount;
+      sBadge.classList.toggle('hidden', uncheckedCount === 0);
+    }
+
+    // ==================== 레시피 렌더링 ====================
     function renderRecipes() {
       const list = document.getElementById('recipe-list');
       const filtered = getFilteredRecipes();
+
       if (filtered.length === 0) {
-        list.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-slate-200">조건에 맞는 레시피가 없습니다. [🏆만개의검색] 탭에서 인기 레시피를 찾아보세요!</div>`;
+        list.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+            <div class="text-3xl">🍽️</div>
+            <p class="text-sm font-semibold text-slate-700">조건에 맞는 레시피가 없어요</p>
+            <p class="text-xs text-slate-400">검색어를 바꾸거나 새 레시피를 등록해 보세요.</p>
+          </div>
+        `;
         return;
       }
+
       list.innerHTML = filtered.map(r => {
-        const matchCnt = getFridgeMatchCount(r);
+        const ingPreview = (r.ingredients || []).slice(0, 4).map(i => escapeHtml(i.name)).join(', ');
         return `
-          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex justify-between items-center hover:border-blue-300 transition">
-            <div onclick="openRecipeModal('${r.id}')" class="flex-1 cursor-pointer pr-2">
-              <div class="flex items-center flex-wrap gap-1.5">
-                <span class="font-extrabold text-slate-900 text-sm">${r.name}</span>
-                <span class="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-bold">${r.category}</span>
-                ${r.spicy ? '<span class="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-600 rounded-md font-bold">🌶️매움</span>' : '<span class="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md font-bold">안매움</span>'}
-                ${matchCnt > 0 ? `<span class="text-[10px] px-2 py-0.5 bg-cyan-50 text-cyan-700 rounded-md font-extrabold">🧊냉장고 ${matchCnt}/${r.ingredients.length}</span>` : ''}
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex justify-between items-center gap-3 hover:border-blue-300 transition">
+            <div data-open-recipe="${escapeHtml(r.id)}" class="flex-1 min-w-0 cursor-pointer">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-slate-900 text-sm">${escapeHtml(r.name)}</span>
+                <span class="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-semibold">${escapeHtml(r.category)}</span>
+                ${r.spicy
+                  ? '<span class="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-600 rounded-md font-semibold">매움🌶️</span>'
+                  : '<span class="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md font-semibold">순함👶</span>'}
               </div>
-              <p class="text-xs text-slate-500 mt-1">⏱️ ${r.time} · 기본 ${r.servings}인분 · 재료 ${r.ingredients.length}가지</p>
+              <p class="text-xs text-slate-500 mt-1">⏱️ ${escapeHtml(r.time)} · 기본 ${r.servings}인분</p>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">재료: ${ingPreview}</p>
             </div>
-            <button onclick="addMealPlan('${r.id}', ${r.servings}, '저녁', '${getTodayKoreanDay()}')" class="bg-blue-50 text-blue-600 px-3 py-2 rounded-xl text-xs font-extrabold hover:bg-blue-100 active:scale-95 transition shrink-0">+ 식단 담기</button>
+            <button data-quick-add="${escapeHtml(r.id)}" type="button" class="shrink-0 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-2 rounded-xl text-xs font-bold active:scale-95 transition">+ 담기</button>
           </div>
         `;
       }).join('');
     }
 
-    function renderFridgeTab() {
-      document.getElementById('fridge-count-label').textContent = `${fridgeItems.length}개 보유`;
-
-      const presetBox = document.getElementById('quick-fridge-presets');
-      presetBox.innerHTML = FRIDGE_PRESETS.map(item => {
-        const has = fridgeItems.includes(item);
-        return `<button onclick="toggleFridgeItem('${item}')" class="text-xs px-2.5 py-1 rounded-full font-bold transition ${has ? 'bg-cyan-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${has ? '✓ ' : '+ '}${item}</button>`;
-      }).join('');
-
-      const listBox = document.getElementById('fridge-items-list');
-      if (fridgeItems.length === 0) {
-        listBox.innerHTML = `<span class="text-xs text-slate-400">등록된 냉장고 재료가 없습니다. 위에서 재료를 선택해 보세요.</span>`;
-      } else {
-        listBox.innerHTML = fridgeItems.map(item => `
-          <button onclick="toggleFridgeItem('${item.replace(/'/g, "\\'")}')" class="bg-cyan-50 border border-cyan-200 text-cyan-800 text-xs font-extrabold px-3 py-1 rounded-xl flex items-center space-x-1 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition">
-            <span>🧊 ${item}</span>
-            <span class="text-[10px] ml-1">✕</span>
-          </button>
-        `).join('');
-      }
-
-      const matchedBox = document.getElementById('fridge-matched-recipes');
-      const matched = recipes
-        .map(normalizeRecipe)
-        .map(r => ({ r, cnt: getFridgeMatchCount(r) }))
-        .filter(x => x.cnt > 0)
-        .sort((a, b) => b.cnt - a.cnt);
-
-      if (matched.length === 0) {
-        matchedBox.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">일치하는 레시피가 없습니다. [🏆 보유 재료로 만개의레시피 인기검색]을 눌러보세요!</p>`;
-      } else {
-        matchedBox.innerHTML = matched.map(({ r, cnt }) => {
-          const missing = r.ingredients.filter(i => !isIngredientInFridge(i.name)).map(i => i.name);
-          return `
-            <div onclick="openRecipeModal('${r.id}')" class="bg-slate-50 hover:bg-blue-50/50 border border-slate-200 rounded-xl p-3 flex justify-between items-center cursor-pointer transition">
-              <div>
-                <div class="flex items-center space-x-1.5">
-                  <span class="font-extrabold text-xs text-slate-900">${r.name}</span>
-                  <span class="text-[10px] bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded font-extrabold">보유 ${cnt}/${r.ingredients.length}개</span>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5">${missing.length === 0 ? '🎉 모든 재료 보유 중! 바로 요리 가능' : '부족한 재료: ' + missing.slice(0, 4).join(', ')}</p>
-              </div>
-              <span class="text-xs font-bold text-blue-600 shrink-0">계량보기 ▶</span>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    function toggleFridgeItem(item) {
-      const clean = item.trim();
-      if (!clean) return;
-      const idx = fridgeItems.indexOf(clean);
-      if (idx >= 0) fridgeItems.splice(idx, 1);
-      else fridgeItems.push(clean);
-      syncToCloud();
-    }
-
-    function addFridgeItemFromInput() {
-      const input = document.getElementById('fridge-input');
-      const raw = input.value.trim();
-      if (!raw) return;
-      raw.split(/[,\s]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
-        if (!fridgeItems.includes(part)) fridgeItems.push(part);
-      });
-      input.value = '';
-      syncToCloud();
-    }
-
-    function searchWithFridgeOn10000() {
-      if (fridgeItems.length === 0) {
-        alert('먼저 냉장고에 있는 재료를 1개 이상 등록해 주세요!');
-        switchTab('fridge');
-        return;
-      }
-      const seasonings = ['진간장', '국간장', '고추장', '된장', '굴소스', '다진마늘', '설탕', '소금', '대파'];
-      const mainItems = fridgeItems.filter(i => !seasonings.includes(i));
-      const picked = (mainItems.length > 0 ? mainItems : fridgeItems).slice(0, 2).join(' ');
-      switchTab('ai');
-      document.getElementById('ai-query').value = picked;
-      searchOnlineRecipe(false);
-    }
-
-    function pickRandomMenu() {
-      const candidates = getFilteredRecipes();
-      if (candidates.length === 0) return alert('현재 필터에 해당하는 메뉴가 없습니다.');
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-      openRecipeModal(chosen.id);
-    }
+    // ==================== 레시피 상세 & 인분 계량 모달 ====================
+    let activeModalRecipeId = null;
+    let activeModalServings = 2;
 
     function openRecipeModal(id) {
-      const rawRecipe = recipes.find(item => String(item.id) === String(id));
-      if (!rawRecipe) return;
-      const r = normalizeRecipe(rawRecipe, 0);
-      let currentServings = r.servings;
-      let selectedDay = getTodayKoreanDay();
+      const r = recipes.find(item => item.id === id);
+      if (!r) return;
+      activeModalRecipeId = r.id;
+      activeModalServings = r.servings;
+      renderRecipeModalContent();
+      document.getElementById('recipe-modal').classList.remove('hidden');
+    }
 
+    function renderRecipeModalContent() {
+      const r = recipes.find(item => item.id === activeModalRecipeId);
+      if (!r) return;
+      const ratio = activeModalServings / (r.servings || 1);
       const modalContent = document.getElementById('recipe-modal-content');
 
-      function updateView() {
-        const ratio = currentServings / (r.servings || 2);
-        modalContent.innerHTML = `
-          <div class="flex justify-between items-start">
-            <div>
-              <div class="flex items-center space-x-1.5">
-                <span class="text-xs px-2 py-0.5 bg-blue-50 text-blue-600 rounded font-bold">${r.category}</span>
-                <span class="text-xs text-slate-400">⏱️ ${r.time}</span>
-                ${r.sourceUrl ? `<a href="${r.sourceUrl}" target="_blank" class="text-[11px] text-emerald-600 underline font-bold">원본 레시피 ↗</a>` : ''}
-              </div>
-              <h3 class="font-extrabold text-lg text-slate-900 mt-1">${r.name}</h3>
+      modalContent.innerHTML = `
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h3 class="font-bold text-lg text-slate-900">${escapeHtml(r.name)}</h3>
+              <span class="text-[11px] px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-semibold">${escapeHtml(r.category)}</span>
             </div>
-            <button onclick="closeRecipeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">✕</button>
+            <p class="text-xs text-slate-500 mt-0.5">⏱️ 조리 시간: ${escapeHtml(r.time)} · 기준 ${r.servings}인분</p>
           </div>
+          <button id="btn-close-recipe-modal" type="button" class="text-slate-400 hover:text-slate-600 text-lg p-1">✕</button>
+        </div>
 
-          <div class="bg-slate-100 rounded-2xl p-3.5 flex justify-between items-center">
-            <div>
-              <span class="text-xs font-extrabold text-slate-800 block">인분 비례 계량기</span>
-              <span class="text-[11px] text-slate-500">기본 ${r.servings}인분 기준 자동 환산</span>
-            </div>
-            <div class="flex items-center space-x-3">
-              <button onclick="changeModalServings(-1)" class="w-8 h-8 rounded-xl bg-white border border-slate-300 font-extrabold text-slate-700 shadow-sm active:scale-95">-</button>
-              <span class="font-extrabold text-base text-blue-600 min-w-[3.5rem] text-center">${currentServings}인분</span>
-              <button onclick="changeModalServings(1)" class="w-8 h-8 rounded-xl bg-white border border-slate-300 font-extrabold text-slate-700 shadow-sm active:scale-95">+</button>
-            </div>
+        <div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-3 flex justify-between items-center my-3">
+          <div>
+            <span class="text-sm font-bold text-slate-800">인분 비례 계량</span>
+            <p class="text-[11px] text-slate-500">담기 시 선택한 인분 그대로 반영됩니다</p>
           </div>
-
-          <div class="space-y-1.5">
-            <h4 class="font-extrabold text-slate-800 text-xs">필요 재료 (${currentServings}인분 기준)</h4>
-            <ul class="divide-y divide-slate-100 bg-slate-50 rounded-xl px-3 py-1 text-xs">
-              ${r.ingredients.map(ing => {
-                const calcAmt = Math.round((Number(ing.amount) || 1) * ratio * 10) / 10;
-                const inFridge = isIngredientInFridge(ing.name);
-                return `
-                  <li class="py-2 flex justify-between items-center">
-                    <div class="flex items-center space-x-1.5">
-                      <span class="text-slate-700 font-medium">${ing.name}</span>
-                      ${inFridge ? '<span class="text-[10px] bg-cyan-100 text-cyan-800 px-1.5 py-0.5 rounded font-bold">🧊냉장고보유</span>' : ''}
-                    </div>
-                    <span class="font-extrabold text-slate-900">${calcAmt} ${ing.unit}</span>
-                  </li>
-                `;
-              }).join('')}
-            </ul>
+          <div class="flex items-center gap-2.5">
+            <button id="btn-modal-minus" type="button" class="w-8 h-8 rounded-xl bg-white border border-slate-300 font-bold text-slate-700 shadow-sm active:scale-95">-</button>
+            <span class="font-bold text-blue-700 min-w-[3.2rem] text-center">${activeModalServings}인분</span>
+            <button id="btn-modal-plus" type="button" class="w-8 h-8 rounded-xl bg-white border border-slate-300 font-bold text-slate-700 shadow-sm active:scale-95">+</button>
           </div>
+        </div>
 
-          <div class="space-y-1.5">
-            <h4 class="font-extrabold text-slate-800 text-xs">조리 순서</h4>
-            <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed bg-slate-50 rounded-xl p-3">
-              ${r.steps.map(step => `<li>${step}</li>`).join('')}
-            </ol>
-          </div>
+        <div class="space-y-2">
+          <h4 class="font-bold text-slate-800 text-sm">필요 재료 (${activeModalServings}인분 기준)</h4>
+          <ul class="divide-y divide-slate-100 text-sm bg-slate-50 rounded-xl px-3">
+            ${(r.ingredients || []).map(ing => `
+              <li class="py-2 flex justify-between items-center">
+                <span class="text-slate-700">${escapeHtml(ing.name)}</span>
+                <span class="font-bold text-slate-900">${formatAmount(ing.amount * ratio)}${escapeHtml(ing.unit)}</span>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
 
-          <div class="pt-1">
-            <span class="text-xs font-extrabold text-slate-700 block mb-1.5">📅 식단에 담을 요일 선택</span>
-            <div class="grid grid-cols-7 gap-1">
-              ${DAYS_OF_WEEK.map(d => `
-                <button onclick="selectModalDay('${d}')" class="py-1.5 rounded-lg text-xs font-extrabold border transition ${selectedDay === d ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-white text-slate-600 border-slate-200'}">${d}</button>
-              `).join('')}
-            </div>
-          </div>
+        <div class="space-y-2 pt-3">
+          <h4 class="font-bold text-slate-800 text-sm">조리 순서</h4>
+          <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed bg-slate-50 rounded-xl p-3">
+            ${(r.steps || []).map(step => `<li>${escapeHtml(step)}</li>`).join('')}
+          </ol>
+        </div>
 
-          <div class="flex space-x-2 pt-2">
-            <button onclick="addMealPlan('${r.id}', ${currentServings}, '점심', '${selectedDay}'); closeRecipeModal();" class="flex-1 bg-amber-500 text-white py-3 rounded-xl font-extrabold text-xs shadow active:scale-95">☀️ ${selectedDay}요일 점심 담기</button>
-            <button onclick="addMealPlan('${r.id}', ${currentServings}, '저녁', '${selectedDay}'); closeRecipeModal();" class="flex-1 bg-blue-600 text-white py-3 rounded-xl font-extrabold text-xs shadow active:scale-95">🌙 ${selectedDay}요일 저녁 담기</button>
-          </div>
-          <button onclick="deleteRecipe('${r.id}')" class="w-full text-center text-[11px] text-slate-400 hover:text-rose-500 pt-1">이 레시피 삭제하기</button>
-        `;
-      }
+        <div class="flex gap-2 pt-3">
+          <button id="btn-modal-add-meal" type="button" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-bold text-sm shadow transition">📅 ${activeModalServings}인분으로 식단 담기</button>
+        </div>
+        <div class="flex justify-end gap-3 pt-1 text-xs">
+          <button id="btn-modal-edit" type="button" class="text-slate-500 hover:text-blue-600 font-semibold">✏️ 레시피 수정</button>
+          <button id="btn-modal-delete" type="button" class="text-slate-400 hover:text-rose-600 font-semibold">🗑️ 삭제</button>
+        </div>
+      `;
 
-      window.changeModalServings = (delta) => {
-        currentServings = Math.max(1, Math.min(10, currentServings + delta));
-        updateView();
+      document.getElementById('btn-close-recipe-modal').onclick = closeRecipeModal;
+      document.getElementById('btn-modal-minus').onclick = () => {
+        activeModalServings = Math.max(1, activeModalServings - 1);
+        renderRecipeModalContent();
       };
-      window.selectModalDay = (d) => {
-        selectedDay = d;
-        updateView();
+      document.getElementById('btn-modal-plus').onclick = () => {
+        activeModalServings = Math.min(10, activeModalServings + 1);
+        renderRecipeModalContent();
       };
-
-      updateView();
-      document.getElementById('recipe-modal').classList.remove('hidden');
+      document.getElementById('btn-modal-add-meal').onclick = () => {
+        addMealPlan(r.id, activeModalServings);
+        closeRecipeModal();
+      };
+      document.getElementById('btn-modal-edit').onclick = () => {
+        closeRecipeModal();
+        openEditorModal(r);
+      };
+      document.getElementById('btn-modal-delete').onclick = () => {
+        showConfirm('레시피 삭제', `'${r.name}' 레시피를 삭제할까요?`, () => {
+          recipes = recipes.filter(item => item.id !== r.id);
+          syncToCloud();
+          closeRecipeModal();
+          renderAll();
+          showToast('레시피가 삭제되었습니다.');
+        });
+      };
     }
 
     function closeRecipeModal() {
       document.getElementById('recipe-modal').classList.add('hidden');
     }
 
-    function deleteRecipe(id) {
-      if (!confirm('이 레시피를 레시피북에서 삭제할까요?')) return;
-      recipes = recipes.filter(r => String(r.id) !== String(id));
-      closeRecipeModal();
-      syncToCloud();
+    // ==================== 레시피 추가 / 수정 모달 ====================
+    function addIngredientRow(ing = { name: '', amount: '', unit: 'g', category: '채소' }) {
+      const wrap = document.getElementById('edit-ingredients-list');
+      const row = document.createElement('div');
+      row.className = 'ing-row grid grid-cols-12 gap-1.5 items-center';
+      row.innerHTML = `
+        <input type="text" class="ing-name col-span-4 border border-slate-300 rounded-lg px-2 py-1.5 text-xs outline-none" placeholder="재료명" value="${escapeHtml(ing.name)}">
+        <input type="number" step="0.1" min="0.1" class="ing-amount col-span-2 border border-slate-300 rounded-lg px-1.5 py-1.5 text-xs outline-none" placeholder="양" value="${escapeHtml(ing.amount)}">
+        <input type="text" class="ing-unit col-span-2 border border-slate-300 rounded-lg px-1.5 py-1.5 text-xs outline-none" placeholder="단위" value="${escapeHtml(ing.unit)}">
+        <select class="ing-cat col-span-3 border border-slate-300 rounded-lg px-1 py-1.5 text-[11px] bg-white outline-none">
+          <option value="육류/해산물" ${ing.category === '육류/해산물' ? 'selected' : ''}>육류/해산</option>
+          <option value="채소" ${ing.category === '채소' ? 'selected' : ''}>채소</option>
+          <option value="양념/소스" ${ing.category === '양념/소스' ? 'selected' : ''}>양념</option>
+          <option value="기타" ${!ing.category || ing.category === '기타' ? 'selected' : ''}>기타</option>
+        </select>
+        <button type="button" class="btn-rm-ing col-span-1 text-slate-400 hover:text-rose-600 text-xs font-bold">✕</button>
+      `;
+      row.querySelector('.btn-rm-ing').onclick = () => row.remove();
+      wrap.appendChild(row);
     }
 
-    function addMealPlan(id, targetServings, slot, day) {
-      const raw = recipes.find(item => String(item.id) === String(id));
-      if (!raw) return;
-      const r = normalizeRecipe(raw, 0);
-      const assignedDay = day || getTodayKoreanDay();
+    function openEditorModal(recipe = null) {
+      document.getElementById('editor-title').textContent = recipe ? '레시피 수정' : '새 레시피 등록';
+      document.getElementById('edit-id').value = recipe ? recipe.id : '';
+      document.getElementById('edit-name').value = recipe ? recipe.name : '';
+      document.getElementById('edit-category').value = recipe ? recipe.category : '한식';
+      document.getElementById('edit-servings').value = recipe ? recipe.servings : 2;
+      document.getElementById('edit-time').value = recipe ? recipe.time : '20분';
+      document.getElementById('edit-spicy').checked = recipe ? !!recipe.spicy : false;
+      document.getElementById('edit-steps').value = recipe ? (recipe.steps || []).join('\n') : '';
+
+      const list = document.getElementById('edit-ingredients-list');
+      list.innerHTML = '';
+      if (recipe && recipe.ingredients && recipe.ingredients.length > 0) {
+        recipe.ingredients.forEach(ing => addIngredientRow(ing));
+      } else {
+        addIngredientRow({ name: '', amount: '', unit: 'g', category: '육류/해산물' });
+        addIngredientRow({ name: '', amount: '', unit: '개', category: '채소' });
+      }
+      document.getElementById('editor-modal').classList.remove('hidden');
+    }
+
+    function closeEditorModal() {
+      document.getElementById('editor-modal').classList.add('hidden');
+    }
+
+    // ==================== 식단표 관리 (인분 비례 반영) ====================
+    function addMealPlan(id, customServings = null) {
+      const r = recipes.find(item => item.id === id);
+      if (!r) return;
+      const targetServings = customServings || r.servings || 2;
       selectedMeals.push({
-        planId: 'mp_' + Date.now(),
+        uid: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         recipeId: r.id,
         name: r.name,
-        baseServings: r.servings,
-        plannedServings: Number(targetServings) || r.servings,
-        slot: slot || '저녁',
-        day: assignedDay,
-        ingredients: r.ingredients
+        baseServings: r.servings || 2,
+        servings: targetServings,
+        ingredients: (r.ingredients || []).map(i => ({ ...i })),
+        addedAt: Date.now()
       });
       syncToCloud();
+      renderAll();
+      showToast(`'${r.name}' (${targetServings}인분)을 식단에 담았습니다!`);
     }
 
-    function changePlannedServings(idx, delta) {
-      if (!selectedMeals[idx]) return;
-      const cur = Number(selectedMeals[idx].plannedServings) || 2;
-      selectedMeals[idx].plannedServings = Math.max(1, Math.min(10, cur + delta));
+    function updateMealServings(idx, delta) {
+      const m = selectedMeals[idx];
+      if (!m) return;
+      m.servings = Math.max(1, Math.min(10, (m.servings || 2) + delta));
       syncToCloud();
-    }
-
-    function changePlannedDay(idx, newDay) {
-      if (!selectedMeals[idx]) return;
-      selectedMeals[idx].day = newDay;
-      syncToCloud();
+      renderMealPlan();
+      renderShoppingList();
+      updateBadges();
     }
 
     function removeMealPlan(idx) {
       selectedMeals.splice(idx, 1);
       syncToCloud();
-    }
-
-    function clearMealPlan() {
-      if (selectedMeals.length === 0) return;
-      if (!confirm('담긴 주간 식단표를 모두 비울까요?')) return;
-      selectedMeals = [];
-      shoppingChecked = {};
-      syncToCloud();
-    }
-
-    function setDayFilter(d) {
-      currentDayFilter = d;
-      renderMealPlan();
+      renderAll();
     }
 
     function renderMealPlan() {
-      const dayTabs = document.getElementById('day-filter-tabs');
-      const allDays = ['전체', ...DAYS_OF_WEEK];
-      dayTabs.innerHTML = allDays.map(d => {
-        const cnt = d === '전체' ? selectedMeals.length : selectedMeals.filter(m => (m.day || '월') === d).length;
-        const active = currentDayFilter === d;
-        return `<button onclick="setDayFilter('${d}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 transition ${active ? 'bg-blue-600 text-white shadow' : 'bg-slate-100 text-slate-600'}">${d === '전체' ? '전체' : d + '요일'} ${cnt > 0 ? `(${cnt})` : ''}</button>`;
-      }).join('');
-
       const container = document.getElementById('selected-meals-list');
       if (selectedMeals.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">담긴 식단이 없습니다. 레시피북에서 요일별 메뉴를 담아보세요!</p>`;
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">담긴 식단이 없습니다. 레시피 탭에서 메뉴를 추가해 보세요.</p>`;
         return;
       }
-
-      const indexedMeals = selectedMeals.map((m, idx) => ({ ...m, origIdx: idx }));
-      const filteredMeals = currentDayFilter === '전체'
-        ? indexedMeals
-        : indexedMeals.filter(m => (m.day || '월') === currentDayFilter);
-
-      filteredMeals.sort((a, b) => DAYS_OF_WEEK.indexOf(a.day || '월') - DAYS_OF_WEEK.indexOf(b.day || '월'));
-
-      if (filteredMeals.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">${currentDayFilter}요일에 배정된 식단이 없습니다.</p>`;
-        return;
-      }
-
-      container.innerHTML = filteredMeals.map(m => {
-        const mealName = m.name || m.title || '선택한 메뉴';
-        const baseS = Number(m.baseServings || m.servings) || 2;
-        const planS = Number(m.plannedServings || m.servings) || 2;
-        const curDay = m.day || '월';
-        return `
-          <div class="flex justify-between items-center bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-            <div class="space-y-1">
-              <div class="flex items-center space-x-1.5">
-                <select onchange="changePlannedDay(${m.origIdx}, this.value)" class="text-[11px] bg-blue-600 text-white font-extrabold px-2 py-0.5 rounded outline-none">
-                  ${DAYS_OF_WEEK.map(d => `<option value="${d}" ${curDay === d ? 'selected' : ''}>${d}요일</option>`).join('')}
-                </select>
-                <span class="text-[10px] px-2 py-0.5 rounded font-bold ${m.slot === '점심' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${m.slot || '저녁'}</span>
-                <h4 class="font-extrabold text-sm text-slate-900">${mealName}</h4>
-              </div>
-              <p class="text-[11px] text-slate-500">기본 ${baseS}인분 레시피</p>
-            </div>
-            <div class="flex items-center space-x-1.5">
-              <button onclick="changePlannedServings(${m.origIdx}, -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold text-xs">-</button>
-              <span class="text-xs font-extrabold text-blue-600 min-w-[2.5rem] text-center">${planS}인분</span>
-              <button onclick="changePlannedServings(${m.origIdx}, 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-300 font-bold text-xs">+</button>
-              <button onclick="removeMealPlan(${m.origIdx})" class="text-xs text-rose-500 font-bold pl-1">✕</button>
-            </div>
+      container.innerHTML = selectedMeals.map((m, idx) => `
+        <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200/80 gap-2">
+          <div class="min-w-0">
+            <h4 class="font-bold text-sm text-slate-900 truncate">${escapeHtml(m.name)}</h4>
+            <p class="text-[11px] text-slate-500">기본 ${m.baseServings || m.servings}인분 레시피</p>
           </div>
-        `;
-      }).join('');
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center bg-white border border-slate-200 rounded-lg">
+              <button data-meal-minus="${idx}" type="button" class="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-l-lg">-</button>
+              <span class="px-2 text-xs font-bold text-blue-700">${m.servings}인분</span>
+              <button data-meal-plus="${idx}" type="button" class="px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-r-lg">+</button>
+            </div>
+            <button data-meal-rm="${idx}" type="button" class="text-xs text-rose-500 font-semibold px-2 py-1 hover:bg-rose-50 rounded-lg">삭제</button>
+          </div>
+        </div>
+      `).join('');
     }
 
-    function getAggregatedShoppingList() {
-      const map = {};
+    // ==================== 장보기 합산 (비례 계량 + 카테고리 그룹핑) ====================
+    function aggregateShoppingItems() {
+      const aggregated = {};
       selectedMeals.forEach(meal => {
-        const mealName = `${meal.day || ''} ${meal.name || meal.title || '식단'}`.trim();
-        const baseS = Number(meal.baseServings || meal.servings) || 2;
-        const planS = Number(meal.plannedServings || meal.servings) || 2;
-        const ratio = planS / baseS;
+        const base = meal.baseServings || meal.servings || 1;
+        const ratio = (meal.servings || base) / base;
         (meal.ingredients || []).forEach(ing => {
-          const iName = String(ing.name || '재료').trim();
-          const iUnit = String(ing.unit || '개').trim();
-          const iAmt = Number(ing.amount ?? ing.qty ?? 1) || 1;
-          const key = `${iName}_${iUnit}`;
-          if (!map[key]) {
-            map[key] = { key, name: iName, amount: 0, unit: iUnit, usedIn: [] };
+          const name = (ing.name || '').trim();
+          const unit = (ing.unit || '').trim();
+          if (!name) return;
+          const key = `${name}_${unit}`;
+          if (!aggregated[key]) {
+            aggregated[key] = {
+              key,
+              name,
+              unit,
+              category: ing.category || '기타',
+              amount: 0,
+              sources: new Set()
+            };
           }
-          map[key].amount += iAmt * ratio;
-          if (!map[key].usedIn.includes(mealName)) map[key].usedIn.push(mealName);
+          aggregated[key].amount += (Number(ing.amount) || 0) * ratio;
+          aggregated[key].sources.add(meal.name);
         });
       });
-      return Object.values(map);
+      return Object.values(aggregated).map(item => ({
+        ...item,
+        sources: Array.from(item.sources)
+      }));
     }
 
     function renderShoppingList() {
       const container = document.getElementById('shopping-items');
-      const items = getAggregatedShoppingList();
+      const summaryEl = document.getElementById('shopping-summary');
+      const items = aggregateShoppingItems();
 
-      if (items.length === 0 && customShoppingItems.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">주간식단 탭에 메뉴를 담거나 상단 입력창에서 장볼 품목을 추가해 보세요.</p>`;
+      if (items.length === 0) {
+        summaryEl.textContent = '선택한 식단의 재료가 단위별로 자동 합산됩니다.';
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">식단표에 메뉴를 담으면 장보기 목록이 자동으로 계산됩니다.</p>`;
         return;
       }
 
-      const recipeItemsHtml = items.map(item => {
-        const ownedInFridge = isIngredientInFridge(item.name);
-        const isChecked = shoppingChecked[item.key] !== undefined ? shoppingChecked[item.key] : ownedInFridge;
-        const amt = Math.round(item.amount * 10) / 10;
-        return `
-          <div class="flex items-center justify-between py-2.5">
-            <label class="flex items-center space-x-3 cursor-pointer flex-1">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleShoppingCheck('${item.key}', ${ownedInFridge})" class="w-4 h-4 text-blue-600 rounded border-slate-300">
-              <div>
-                <div class="flex items-center space-x-1.5">
-                  <span class="text-sm ${isChecked ? 'line-through text-slate-400' : 'text-slate-800 font-bold'}">${item.name}</span>
-                  ${ownedInFridge ? '<span class="text-[10px] bg-cyan-50 text-cyan-700 border border-cyan-200 px-1.5 py-0.5 rounded font-extrabold">🧊냉장고 보유</span>' : ''}
+      const doneCount = items.filter(i => shoppingChecked[i.key]).length;
+      summaryEl.textContent = `총 ${items.length}개 재료 중 ${doneCount}개 준비 완료`;
+
+      const catOrder = ['육류/해산물', '채소', '양념/소스', '기타'];
+      const groups = {};
+      items.forEach(item => {
+        const cat = catOrder.includes(item.category) ? item.category : '기타';
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(item);
+      });
+
+      container.innerHTML = catOrder.filter(cat => groups[cat]?.length).map(cat => `
+        <div class="space-y-1">
+          <div class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(cat)} (${groups[cat].length})</div>
+          <div class="divide-y divide-slate-100 px-1">
+            ${groups[cat].map(item => {
+              const isChecked = !!shoppingChecked[item.key];
+              return `
+                <div class="flex items-center justify-between py-2.5 gap-2">
+                  <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" data-check-key="${escapeHtml(item.key)}" ${isChecked ? 'checked' : ''} class="mt-0.5 w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 shrink-0">
+                    <div class="min-w-0">
+                      <div class="text-sm ${isChecked ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'}">${escapeHtml(item.name)}</div>
+                      <div class="text-[10.5px] text-slate-400 truncate">${escapeHtml(item.sources.join(', '))}</div>
+                    </div>
+                  </label>
+                  <span class="text-sm font-bold shrink-0 ${isChecked ? 'text-slate-400 line-through' : 'text-slate-900'}">${formatAmount(item.amount)}${escapeHtml(item.unit)}</span>
                 </div>
-                <span class="block text-[10px] text-slate-400">${item.usedIn.join(', ')}</span>
-              </div>
-            </label>
-            <span class="text-sm font-extrabold ${isChecked ? 'line-through text-slate-400' : 'text-blue-600'}">${amt} ${item.unit}</span>
+              `;
+            }).join('')}
           </div>
-        `;
-      }).join('');
-
-      const customItemsHtml = customShoppingItems.map((c, idx) => {
-        const key = 'custom_' + c;
-        const isChecked = !!shoppingChecked[key];
-        return `
-          <div class="flex items-center justify-between py-2.5">
-            <label class="flex items-center space-x-3 cursor-pointer flex-1">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleShoppingCheck('${key}', false)" class="w-4 h-4 text-blue-600 rounded border-slate-300">
-              <span class="text-sm ${isChecked ? 'line-through text-slate-400' : 'text-slate-800 font-bold'}">${c} <span class="text-[10px] text-emerald-600 font-normal">(추가품목)</span></span>
-            </label>
-            <button onclick="removeCustomShoppingItem(${idx})" class="text-xs text-slate-400 hover:text-rose-500 px-2">삭제</button>
-          </div>
-        `;
-      }).join('');
-
-      container.innerHTML = recipeItemsHtml + customItemsHtml;
+        </div>
+      `).join('');
     }
 
-    function toggleShoppingCheck(key, defaultOwned) {
-      const current = shoppingChecked[key] !== undefined ? shoppingChecked[key] : defaultOwned;
-      shoppingChecked[key] = !current;
-      syncToCloud();
+    function renderAll() {
+      renderRecipes();
+      renderMealPlan();
+      renderShoppingList();
+      updateBadges();
     }
 
-    function addCustomShoppingItem() {
-      const input = document.getElementById('custom-item-input');
-      const val = input.value.trim();
-      if (!val) return;
-      customShoppingItems.push(val);
-      input.value = '';
-      syncToCloud();
-    }
+    // ==================== 이벤트 바인딩 ====================
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
 
-    function removeCustomShoppingItem(idx) {
-      customShoppingItems.splice(idx, 1);
-      syncToCloud();
-    }
-
-    function copyShoppingList() {
-      const items = getAggregatedShoppingList();
-      const lines = items.map(i => {
-        const owned = isIngredientInFridge(i.name);
-        const checked = shoppingChecked[i.key] !== undefined ? shoppingChecked[i.key] : owned;
-        const mark = checked ? '✅' : '⬜';
-        return `${mark} ${i.name}: ${Math.round(i.amount * 10) / 10}${i.unit} ${owned ? '[냉장고보유]' : ''} (${i.usedIn.join(', ')})`;
+    document.getElementById('category-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.category-btn');
+      if (!btn) return;
+      currentCategory = btn.dataset.cat;
+      document.querySelectorAll('.category-btn').forEach(b => {
+        const active = b.dataset.cat === currentCategory;
+        b.className = active
+          ? 'category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shrink-0 transition'
+          : 'category-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 shrink-0 transition';
       });
-      customShoppingItems.forEach(c => {
-        const mark = shoppingChecked['custom_' + c] ? '✅' : '⬜';
-        lines.push(`${mark} ${c}`);
-      });
-      if (lines.length === 0) return alert('복사할 장보기 품목이 없습니다.');
-      navigator.clipboard.writeText(`[🛒 우리집 장보기 체크리스트]\n` + lines.join('\n')).then(() => {
-        alert('카카오톡이나 메모장에 붙여넣을 수 있도록 장보기 목록이 복사되었습니다!');
-      });
-    }
+      renderRecipes();
+    });
 
-    function openAddRecipeModal() { document.getElementById('add-recipe-modal').classList.remove('hidden'); }
-    function closeAddRecipeModal() { document.getElementById('add-recipe-modal').classList.add('hidden'); }
+    document.getElementById('btn-mild-toggle').addEventListener('click', (e) => {
+      mildOnly = !mildOnly;
+      e.currentTarget.className = mildOnly
+        ? 'shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 text-white border border-emerald-600 transition'
+        : 'shrink-0 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 transition';
+      renderRecipes();
+    });
 
-    function saveCustomRecipe() {
-      const name = document.getElementById('new-name').value.trim();
-      const category = document.getElementById('new-category').value;
-      const servings = parseInt(document.getElementById('new-servings').value, 10) || 2;
-      const spicy = document.getElementById('new-spicy').checked;
-      const rawIng = document.getElementById('new-ingredients').value.trim();
-      const rawSteps = document.getElementById('new-steps').value.trim();
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderRecipes();
+    });
 
-      if (!name || !rawIng) return alert('요리 이름과 재료를 입력해주세요.');
-
-      const ingredients = rawIng.split('\n').map(line => parseIngredientText(line));
-      const steps = rawSteps ? rawSteps.split('\n').map(s => s.trim()).filter(Boolean) : ['재료를 손질해 조리합니다.'];
-
-      recipes.unshift(normalizeRecipe({
-        id: 'r_' + Date.now(),
-        name, category, servings, time: '20분', spicy, ingredients, steps
-      }, 0));
-
-      closeAddRecipeModal();
-      syncToCloud();
-    }
-
-    // =========================================================================
-    // 🏆 만개의레시피 헤드리스 리더(r.jina.ai) + 복사·붙여넣기 자동 계량 변환기
-    // =========================================================================
-
-    function quickAiSearch(q) {
-      document.getElementById('ai-query').value = q;
-      const directLink = document.getElementById('direct-10000-link');
-      if (directLink) {
-        directLink.href = `https://m.10000recipe.com/recipe/list.html?q=${encodeURIComponent(q)}&order=reco`;
+    document.getElementById('btn-random-pick').addEventListener('click', () => {
+      const pool = getFilteredRecipes();
+      if (pool.length === 0) {
+        showToast('현재 필터에 해당하는 메뉴가 없어요.');
+        return;
       }
-      searchOnlineRecipe(false);
-    }
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      openRecipeModal(picked.id);
+    });
 
-    function parseIngredientText(rawLine, separateName, separateAmt) {
-      const parseNum = (str) => {
-        if (!str) return null;
-        const s = str.trim();
-        const frac = s.match(/^(\d+)\s*\/\s*(\d+)$/);
-        if (frac) return Math.round((Number(frac[1]) / Number(frac[2])) * 100) / 100;
-        const mixed = s.match(/^(\d+)\s*\+\s*(\d+)\/(\d+)$/);
-        if (mixed) return Math.round((Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])) * 100) / 100;
-        const range = s.match(/^(\d+(?:\.\d+)?)\s*[~~-]\s*(\d+(?:\.\d+)?)$/);
-        if (range) return Number(range[1]);
-        const num = parseFloat(s);
-        return isNaN(num) ? null : num;
-      };
+    document.getElementById('btn-add-recipe').addEventListener('click', () => openEditorModal(null));
+    document.getElementById('btn-close-editor').addEventListener('click', closeEditorModal);
+    document.getElementById('btn-cancel-editor').addEventListener('click', closeEditorModal);
+    document.getElementById('btn-add-ing-row').addEventListener('click', () => addIngredientRow());
 
-      if (separateName) {
-        const cleanName = separateName.replace(/\[.*?\]|\(.*?\)/g, '').trim();
-        const amtStr = (separateAmt || '').trim();
-        if (!amtStr || /약간|조금|적당량|취향껏/.test(amtStr)) {
-          return { name: cleanName, amount: 1, unit: amtStr || '적당량' };
-        }
-        const m = amtStr.match(/^(\d+\s*\/\s*\d+|\d+(?:\.\d+)?(?:[~~-]\d+(?:\.\d+)?)?)\s*(.*)$/);
-        if (m) {
-          const val = parseNum(m[1]) || 1;
-          const unit = (m[2] || '개').trim();
-          return { name: cleanName, amount: val, unit };
-        }
-        return { name: cleanName, amount: 1, unit: amtStr };
-      }
+    document.getElementById('recipe-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const name = document.getElementById('edit-name').value.trim();
+      const category = document.getElementById('edit-category').value;
+      const servings = Math.max(1, parseInt(document.getElementById('edit-servings').value, 10) || 2);
+      const time = document.getElementById('edit-time').value.trim() || '20분';
+      const spicy = document.getElementById('edit-spicy').checked;
+      const steps = document.getElementById('edit-steps').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
 
-      const cleaned = String(rawLine || '').replace(/^[-*•]\s*/, '').replace(/\[.*?\]/g, '').replace(/\s+/g, ' ').trim();
-      if (!cleaned) return { name: '재료', amount: 1, unit: '개' };
+      const ingredients = Array.from(document.querySelectorAll('#edit-ingredients-list .ing-row')).map(row => ({
+        name: row.querySelector('.ing-name').value.trim(),
+        amount: parseFloat(row.querySelector('.ing-amount').value) || 0,
+        unit: row.querySelector('.ing-unit').value.trim() || '개',
+        category: row.querySelector('.ing-cat').value
+      })).filter(i => i.name && i.amount > 0);
 
-      const match = cleaned.match(/^(.+?)\s+(\d+\s*\/\s*\d+|\d+(?:\.\d+)?(?:[~~-]\d+(?:\.\d+)?)?)\s*([가-힣a-zA-Z]+)?$/);
-      if (match) {
-        const name = match[1].replace(/\(.*?\)/g, '').trim();
-        const amount = parseNum(match[2]) || 1;
-        const unit = (match[3] || '개').trim();
-        return { name, amount, unit };
-      }
-
-      const parts = cleaned.split(' ');
-      if (parts.length >= 2) {
-        const last = parts.pop();
-        const numMatch = last.match(/^(\d+\/\d+|\d+(?:\.\d+)?)(.*)$/);
-        if (numMatch) {
-          return {
-            name: parts.join(' ').trim(),
-            amount: parseNum(numMatch[1]) || 1,
-            unit: (numMatch[2] || '개').trim()
-          };
-        }
-        return { name: parts.join(' ').trim(), amount: 1, unit: last };
-      }
-
-      return { name: cleaned, amount: 1, unit: '적당량' };
-    }
-
-    // Jina Reader(r.jina.ai)를 통한 헤드리스 브라우저 본문 추출
-    async function fetchViaJinaReader(targetUrl) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
-      try {
-        const res = await fetch(`https://r.jina.ai/${targetUrl}`, {
-          headers: { 'Accept': 'text/plain' },
-          signal: controller.signal
-        });
-        clearTimeout(timer);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const text = await res.text();
-        if (!text || text.length < 200 || text.includes('Access Denied') || text.includes('403 Forbidden')) {
-          throw new Error('사이트 접근 제한');
-        }
-        return text;
-      } catch (e) {
-        clearTimeout(timer);
-        throw e;
-      }
-    }
-
-    // 1단계: Jina Reader로 추천순 검색 결과 마크다운에서 상위 레시피 5개 추출
-    async function search10000RecipeList(query) {
-      const searchUrl = `https://m.10000recipe.com/recipe/list.html?q=${encodeURIComponent(query)}&order=reco`;
-      const md = await fetchViaJinaReader(searchUrl);
-
-      const candidates = [];
-      const seenIds = new Set();
-
-      // 마크다운 링크 패턴: [제목](https://m.10000recipe.com/recipe/1234567) 또는 /recipe/1234567
-      const linkRegex = /\[([^\]]+)\]\((https?:\/\/(?:m\.|www\.)?10000recipe\.com\/recipe\/(\d{5,9})[^)]*)\)/g;
-      let m;
-      while ((m = linkRegex.exec(md)) !== null) {
-        const rawTitle = m[1].replace(/!\[.*?\]\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
-        const recipeId = m[3];
-        if (seenIds.has(recipeId)) continue;
-        if (!rawTitle || rawTitle.length < 2 || rawTitle.startsWith('http')) continue;
-
-        seenIds.add(recipeId);
-        candidates.push({
-          recipeId,
-          title: rawTitle.replace(/조회수?\s*[\d,.]+만?.*$/, '').trim(),
-          thumb: '',
-          meta: '추천순 인기',
-          url: `https://m.10000recipe.com/recipe/${recipeId}`
-        });
-        if (candidates.length >= 5) break;
-      }
-
-      if (candidates.length === 0) {
-        throw new Error('검색 결과 목록을 추출하지 못했습니다.');
-      }
-      return candidates;
-    }
-
-    // 2단계: Jina Reader로 상세 페이지 본문을 읽어 재료와 조리 순서 추출
-    async function fetch10000RecipeDetail(candidate, fallbackQuery) {
-      const detailUrl = `https://m.10000recipe.com/recipe/${candidate.recipeId}`;
-      const md = await fetchViaJinaReader(detailUrl);
-      return parse10000MarkdownOrText(md, candidate.title || fallbackQuery, detailUrl, candidate.recipeId);
-    }
-
-    // Jina 마크다운 및 직접 붙여넣은 웹페이지 텍스트를 모두 처리하는 통합 파서
-    function parse10000MarkdownOrText(rawText, fallbackTitle, sourceUrl, idSuffix) {
-      const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
-
-      let title = fallbackTitle;
-      const titleLine = lines.find(l => l.startsWith('Title:') || l.startsWith('# '));
-      if (titleLine) {
-        title = titleLine.replace(/^Title:\s*|^#\s*/, '').replace(/\s*[-|]\s*만개의레시피.*$/, '').trim();
-      }
-
-      // 이미지 URL 추출
-      let thumb = '';
-      const imgMatch = rawText.match(/!\[.*?\]\((https?:\/\/recipe1\.ezmember\.co\.kr\/cache\/recipe\/[^)]+)\)/);
-      if (imgMatch) thumb = imgMatch[1];
-
-      // 인분 & 소요시간 추출
-      let servings = 2;
-      let time = '20분';
-      const servMatch = rawText.match(/(\d+)\s*인분/);
-      if (servMatch) servings = Number(servMatch[1]) || 2;
-      const timeMatch = rawText.match(/(\d+\s*분\s*이내|\d+\s*시간|\d+\s*분)/);
-      if (timeMatch) time = timeMatch[1];
-
-      // 재료 추출 ("재료" 섹션 이후부터 "조리순서" 이전까지)
-      const ingredients = [];
-      let inIngSection = false;
-      let inStepSection = false;
-      const steps = [];
-
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-
-        if (/^\[?재료\]?$|^재료\s*Ingredients/i.test(line)) {
-          inIngSection = true;
-          inStepSection = false;
-          continue;
-        }
-        if (/^조리순서|^만드는\s*법|^Step\s*1/i.test(line)) {
-          inIngSection = false;
-          inStepSection = true;
-        }
-
-        if (inIngSection) {
-          if (/^\[.*\]$/.test(line) || line.includes('계량법 안내') || line.includes('구매')) continue;
-          // 마크다운 리스트 "- 돼지고기 300g" 또는 표 형태 "| 돼지고기 | 300g |"
-          const tableMatch = line.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/);
-          if (tableMatch && !tableMatch[1].includes('---')) {
-            ingredients.push(parseIngredientText('', tableMatch[1], tableMatch[2]));
-            continue;
-          }
-          // 단위 패턴이 포함된 줄 추출
-          if (/\d+\s*(g|kg|ml|L|큰술|작은술|스푼|컵|개|모|대|쪽|마리|봉|장|포기|줌|꼬집)|약간|조금|적당량/.test(line) && line.length < 40) {
-            const cleanLine = line.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
-            ingredients.push(parseIngredientText(cleanLine));
-          }
-        } else if (inStepSection) {
-          if (line.includes('등록일') || line.includes('댓글') || line.includes('레시피 작성자') || line.includes('태그')) break;
-          const cleanStep = line.replace(/!\[.*?\]\(.*?\)/g, '').replace(/^\d+[\.\)]\s*/, '').trim();
-          if (cleanStep.length >= 8 && !cleanStep.startsWith('http') && !cleanStep.startsWith('[')) {
-            steps.push(cleanStep);
-          }
-        }
-      }
-
-      // 만약 섹션 헤더를 못 찾았더라도 전체 텍스트에서 계량 단위 줄 자동 수집
-      if (ingredients.length === 0) {
-        for (const line of lines) {
-          if (line.length < 35 && /^[-*•]?\s*[가-힣a-zA-Z\s]+\s+\d+(?:\/\d+|\.\d+)?\s*(g|ml|큰술|작은술|개|모|대|쪽|마리|봉|장|포기)/.test(line)) {
-            ingredients.push(parseIngredientText(line));
-          }
-        }
-      }
-
-      const spicyWords = ['매운', '청양고추', '고추장', '고춧가루', '불닭', '마라', '매콤', '김치', '떡볶이', '제육'];
-      const fullHay = (title + ' ' + ingredients.map(i => i.name).join(' ')).toLowerCase();
-      const isSpicy = spicyWords.some(w => fullHay.includes(w)) && !title.includes('안 매운') && !title.includes('아이');
-
-      return normalizeRecipe({
-        id: '10k_' + (idSuffix || Date.now()),
-        name: title || fallbackTitle,
-        category: '한식',
-        servings,
-        time,
-        spicy: isSpicy,
-        thumb,
-        sourceUrl: sourceUrl || 'https://m.10000recipe.com',
-        ingredients: ingredients.length > 0 ? ingredients : [{ name: fallbackTitle, amount: 1, unit: '인분' }],
-        steps: steps.length > 0 ? steps : ['상단 원본보기 링크를 눌러 상세 조리 사진을 확인해 주세요.']
-      }, 0);
-    }
-
-    // 사용자가 만개의레시피 본문을 직접 복사해 붙여넣었을 때 실행
-    function parsePasted10000Text() {
-      const raw = document.getElementById('paste-recipe-box').value.trim();
-      if (!raw || raw.length < 15) {
-        return alert('만개의레시피 페이지에서 복사한 레시피 텍스트를 입력창에 먼저 붙여넣어 주세요.');
-      }
-      const firstLine = raw.split('\n').map(s => s.trim()).find(s => s.length >= 2 && !s.includes('만개의레시피')) || '가져온 레시피';
-      const parsed = parse10000MarkdownOrText(raw, firstLine, 'https://m.10000recipe.com', Date.now());
-      window.lastAiRecipe = parsed;
-
-      const box = document.getElementById('ai-result-box');
-      box.classList.remove('hidden');
-      render10000ResultCard(parsed, [], 0, '붙여넣기 자동 변환');
-      box.scrollIntoView({ behavior: 'smooth' });
-    }
-
-    async function searchOnlineRecipe(forceRefresh = false) {
-      const query = document.getElementById('ai-query').value.trim();
-      if (!query) return alert('검색할 요리명이나 재료를 입력해 주세요.');
-
-      const directLink = document.getElementById('direct-10000-link');
-      if (directLink) {
-        directLink.href = `https://m.10000recipe.com/recipe/list.html?q=${encodeURIComponent(query)}&order=reco`;
-      }
-
-      const box = document.getElementById('ai-result-box');
-      const cacheKey = query.toLowerCase();
-
-      if (!forceRefresh && recipe10000Cache[cacheKey]) {
-        const cached = recipe10000Cache[cacheKey];
-        currentTopCandidates = cached.candidates || [];
-        window.lastAiRecipe = normalizeRecipe(cached.recipe, 0);
-        box.classList.remove('hidden');
-        render10000ResultCard(window.lastAiRecipe, currentTopCandidates, 0, '캐시 즉시 로드');
+      if (!name || ingredients.length === 0) {
+        showToast('요리 이름과 최소 1개 이상의 재료(수량 포함)를 입력해 주세요.');
         return;
       }
 
-      const btn = document.getElementById('ai-search-btn');
-      btn.disabled = true;
-      btn.textContent = '검색중...';
-      box.classList.remove('hidden');
-
-      const startTime = performance.now();
-      box.innerHTML = `
-        <div class="bg-white rounded-2xl p-5 border-2 border-emerald-500 shadow-sm space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-emerald-700 animate-pulse">🏆 만개의레시피에서 '${query}' 추천순 1위 가져오는 중...</span>
-            <span class="text-[11px] text-slate-400">헤드리스 추출</span>
-          </div>
-          <p class="text-xs text-slate-500">추천수가 가장 높은 레시피의 계량 재료와 조리 순서를 분석하고 있습니다.</p>
-        </div>
-      `;
-
-      try {
-        const candidates = await search10000RecipeList(query);
-        currentTopCandidates = candidates;
-        const bestRecipe = await fetch10000RecipeDetail(candidates[0], query);
-
-        const elapsed = ((performance.now() - startTime) / 1000).toFixed(1) + '초';
-        window.lastAiRecipe = bestRecipe;
-
-        recipe10000Cache[cacheKey] = { recipe: bestRecipe, candidates };
-        localStorage.setItem('kitchen_10000_cache_v3', JSON.stringify(recipe10000Cache));
-
-        render10000ResultCard(bestRecipe, candidates, 0, elapsed);
-      } catch (e) {
-        box.innerHTML = `
-          <div class="bg-amber-50 border border-amber-300 text-amber-900 p-4 rounded-2xl text-xs space-y-2.5">
-            <p class="font-extrabold">⚠️ 만개의레시피 서버가 자동 수집 요청을 일시 제한했습니다.</p>
-            <p class="text-[11px] text-amber-800 leading-relaxed">
-              아래 초록색 버튼을 눌러 내 폰에서 <strong>'${query}' 추천순 1위 레시피</strong>를 여신 뒤, 본문을 복사해 바로 아래 <strong>[📋 본문 붙여넣기 변환기]</strong>에 넣으시면 100% 똑같이 인분 계산기로 변환됩니다!
-            </p>
-            <a href="https://m.10000recipe.com/recipe/list.html?q=${encodeURIComponent(query)}&order=reco" target="_blank" class="inline-block bg-emerald-600 text-white font-extrabold px-4 py-2.5 rounded-xl shadow">
-              🏆 내 폰에서 '${query}' 추천순 결과 열기 ↗
-            </a>
-          </div>
-        `;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '🏆 인기검색';
+      if (id) {
+        const idx = recipes.findIndex(r => r.id === id);
+        if (idx >= 0) recipes[idx] = { id, name, category, servings, time, spicy, ingredients, steps };
+        showToast(`'${name}' 레시피가 수정되었습니다.`);
+      } else {
+        recipes.unshift({ id: 'r_' + Date.now(), name, category, servings, time, spicy, ingredients, steps });
+        showToast(`'${name}' 새 레시피가 등록되었습니다.`);
       }
-    }
+      syncToCloud();
+      closeEditorModal();
+      renderAll();
+    });
 
-    async function selectCandidateRank(rankIdx) {
-      const candidate = currentTopCandidates[rankIdx];
-      if (!candidate) return;
-      const box = document.getElementById('ai-result-box');
-      box.innerHTML = `<div class="bg-white rounded-2xl p-5 border border-emerald-300 text-center text-xs text-emerald-700 font-bold animate-pulse">🏆 추천순 ${rankIdx + 1}위 레시피 계량 데이터를 불러오는 중...</div>`;
-      try {
-        const recipe = await fetch10000RecipeDetail(candidate, candidate.title);
-        window.lastAiRecipe = recipe;
-        render10000ResultCard(recipe, currentTopCandidates, rankIdx, `추천 ${rankIdx + 1}위`);
-      } catch (e) {
-        alert('상세 정보를 불러오지 못했습니다. 원본 링크에서 복사 후 붙여넣기를 이용해 주세요.');
+    document.getElementById('recipe-list').addEventListener('click', (e) => {
+      const addBtn = e.target.closest('[data-quick-add]');
+      if (addBtn) {
+        addMealPlan(addBtn.dataset.quickAdd);
+        return;
       }
-    }
+      const openCard = e.target.closest('[data-open-recipe]');
+      if (openCard) {
+        openRecipeModal(openCard.dataset.openRecipe);
+      }
+    });
 
-    function render10000ResultCard(clean, candidates, activeRankIdx, elapsedLabel) {
-      const box = document.getElementById('ai-result-box');
+    document.getElementById('selected-meals-list').addEventListener('click', (e) => {
+      const minus = e.target.closest('[data-meal-minus]');
+      if (minus) return updateMealServings(Number(minus.dataset.mealMinus), -1);
+      const plus = e.target.closest('[data-meal-plus]');
+      if (plus) return updateMealServings(Number(plus.dataset.mealPlus), 1);
+      const rm = e.target.closest('[data-meal-rm]');
+      if (rm) return removeMealPlan(Number(rm.dataset.mealRm));
+    });
 
-      const rankButtonsHtml = (candidates && candidates.length > 1) ? `
-        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-slate-800">🏆 만개의레시피 추천순 TOP ${candidates.length} (터치하여 변경)</span>
-            <button onclick="searchOnlineRecipe(true)" class="text-[11px] text-emerald-600 font-bold underline">🔄 다시 검색</button>
-          </div>
-          <div class="space-y-1.5">
-            ${candidates.map((c, idx) => `
-              <button onclick="selectCandidateRank(${idx})" class="w-full text-left px-3 py-2 rounded-xl text-xs flex items-center justify-between transition ${idx === activeRankIdx ? 'bg-emerald-600 text-white font-extrabold shadow-sm' : 'bg-slate-50 hover:bg-slate-100 text-slate-700'}">
-                <span class="truncate pr-2">${idx === 0 ? '🥇 1위' : (idx + 1) + '위'}: ${c.title}</span>
-                <span class="text-[10px] shrink-0 ${idx === activeRankIdx ? 'text-emerald-100' : 'text-slate-400'}">${c.meta || ''}</span>
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      ` : '';
-
-      box.innerHTML = `
-        ${rankButtonsHtml}
-        <div class="bg-white rounded-2xl overflow-hidden border-2 border-emerald-500 shadow-md">
-          ${clean.thumb ? `
-            <div class="w-full h-44 bg-slate-900 relative">
-              <img src="https://wsrv.nl/?url=${encodeURIComponent(clean.thumb)}&w=600&output=webp" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.parentElement.style.display='none'">
-              <span class="absolute top-2.5 left-2.5 bg-emerald-600 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg shadow">
-                🏆 만개의레시피 (${elapsedLabel})
-              </span>
-            </div>
-          ` : ''}
-          <div class="p-4 space-y-3">
-            <div class="flex justify-between items-start gap-2">
-              <h3 class="font-extrabold text-base text-slate-900 leading-snug">${clean.name}</h3>
-              <a href="${clean.sourceUrl || 'https://m.10000recipe.com'}" target="_blank" class="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-bold shrink-0">원본보기 ↗</a>
-            </div>
-            <p class="text-xs text-slate-500">⏱️ ${clean.time} · 기본 ${clean.servings}인분 기준 계량 (저장 후 인분 조절 가능)</p>
-
-            <div>
-              <h4 class="text-xs font-extrabold text-slate-800 mb-1.5">추출된 계량 재료 (${clean.ingredients.length}가지)</h4>
-              <ul class="divide-y divide-slate-100 bg-slate-50 rounded-xl px-3 py-1 text-xs max-h-60 overflow-y-auto">
-                ${clean.ingredients.map(i => {
-                  const owned = isIngredientInFridge(i.name);
-                  return `<li class="py-1.5 flex justify-between items-center">
-                    <span>${i.name} ${owned ? '<strong class="text-[10px] text-cyan-700 bg-cyan-100 px-1.5 py-0.5 rounded ml-1">🧊보유중</strong>' : ''}</span>
-                    <span class="font-extrabold text-emerald-700">${i.amount} ${i.unit}</span>
-                  </li>`;
-                }).join('')}
-              </ul>
-            </div>
-
-            <div>
-              <h4 class="text-xs font-extrabold text-slate-800 mb-1.5">조리 순서</h4>
-              <ol class="list-decimal list-inside text-xs text-slate-600 space-y-1.5 leading-relaxed bg-slate-50 rounded-xl p-3 max-h-64 overflow-y-auto">
-                ${clean.steps.map(s => `<li>${s}</li>`).join('')}
-              </ol>
-            </div>
-
-            <button onclick="saveAiRecipeToBook()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl font-extrabold text-xs shadow active:scale-95 transition">
-              📥 내 레시피북에 저장 및 오늘(${getTodayKoreanDay()}요일) 저녁 식단 담기
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    function saveAiRecipeToBook() {
-      if (!window.lastAiRecipe) return;
-      recipes.unshift(window.lastAiRecipe);
-      addMealPlan(window.lastAiRecipe.id, window.lastAiRecipe.servings, '저녁', getTodayKoreanDay());
-      alert(`'${window.lastAiRecipe.name}' 레시피가 내 레시피북에 저장되고 오늘(${getTodayKoreanDay()}요일) 저녁 식단에 담겼습니다!`);
-      switchTab('recipes');
-    }
-
-    function openSettings() { document.getElementById('settings-modal').classList.remove('hidden'); }
-    function closeSettings() { document.getElementById('settings-modal').classList.add('hidden'); }
-
-    function saveSettings() {
-      const room = document.getElementById('input-room-id').value.trim() || 'home-kitchen-sync';
-      const config = document.getElementById('input-firebase-config').value.trim();
-
-      localStorage.setItem('kitchen_room_id', room);
-      localStorage.setItem('kitchen_firebase_config', config);
-      roomId = room;
-      closeSettings();
-      location.reload();
-    }
-
-    function copyShareBundle() {
-      const config = document.getElementById('input-firebase-config').value.trim();
-      if (!config) return alert('먼저 Firebase Config 코드를 입력해 주세요.');
-      navigator.clipboard.writeText(config).then(() => {
-        alert(`Firebase 연결 코드가 복사되었습니다!\n가족 스마트폰의 [⚙️ 설정] 창에 붙여넣고 방 코드를 '${roomId}'로 맞추면 레시피·식단·냉장고 재고가 모두 동기화됩니다.`);
+    document.getElementById('btn-clear-meals').addEventListener('click', () => {
+      if (selectedMeals.length === 0) return;
+      showConfirm('식단표 비우기', '담겨 있는 모든 식단을 비울까요?', () => {
+        selectedMeals = [];
+        shoppingChecked = {};
+        syncToCloud();
+        renderAll();
+        showToast('식단표를 비웠습니다.');
       });
-    }
+    });
+
+    document.getElementById('shopping-items').addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-check-key]');
+      if (!cb) return;
+      shoppingChecked[cb.dataset.checkKey] = cb.checked;
+      syncToCloud();
+      renderShoppingList();
+      updateBadges();
+    });
+
+    document.getElementById('btn-reset-checks').addEventListener('click', () => {
+      shoppingChecked = {};
+      syncToCloud();
+      renderShoppingList();
+      updateBadges();
+      showToast('장보기 체크를 모두 해제했습니다.');
+    });
+
+    document.getElementById('btn-copy-shopping').addEventListener('click', () => {
+      const items = aggregateShoppingItems().filter(i => !shoppingChecked[i.key]);
+      if (items.length === 0) {
+        showToast('복사할 미구매 재료가 없습니다.');
+        return;
+      }
+      const text = '[우리집 장보기 목록]\n' + items.map(i => `- ${i.name}: ${formatAmount(i.amount)}${i.unit}`).join('\n');
+      copyTextSafe(text)
+        .then(() => showToast('📋 미구매 장보기 목록을 복사했습니다!'))
+        .catch(() => showToast('클립보드 복사에 실패했습니다.'));
+    });
+
+    // 설정 모달
+    document.getElementById('btn-open-settings').addEventListener('click', () => {
+      document.getElementById('input-room-id').value = roomId;
+      try {
+        document.getElementById('input-firebase-config').value = localStorage.getItem('kitchen_firebase_config') || '';
+      } catch (e) {}
+      document.getElementById('settings-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings').addEventListener('click', () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+    });
+    document.getElementById('btn-save-settings').addEventListener('click', () => {
+      const newRoom = document.getElementById('input-room-id').value.trim() || 'home-kitchen-sync';
+      const rawCfg = document.getElementById('input-firebase-config').value.trim();
+      if (rawCfg) {
+        try {
+          parseFirebaseConfig(rawCfg);
+        } catch (err) {
+          showToast('설정 형식 오류: ' + err.message);
+          return;
+        }
+      }
+      roomId = newRoom;
+      safeStorageSet('kitchen_room_id', roomId);
+      safeStorageSet('kitchen_firebase_config', rawCfg);
+      document.getElementById('settings-modal').classList.add('hidden');
+      initFirebase();
+      showToast('설정이 저장되었습니다.');
+    });
+    document.getElementById('btn-clear-firebase').addEventListener('click', () => {
+      try { localStorage.removeItem('kitchen_firebase_config'); } catch (e) {}
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      db = null;
+      const badge = document.getElementById('sync-status');
+      badge.textContent = '로컬 모드';
+      badge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold';
+      document.getElementById('input-firebase-config').value = '';
+      showToast('Firebase 연결을 해제했습니다.');
+    });
+
+    // JSON 백업 & 복원
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = JSON.stringify({ recipes, selectedMeals, shoppingChecked, exportedAt: new Date().toISOString() }, null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `home_recipe_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('백업 파일을 저장했습니다.');
+    });
+
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.recipes)) throw new Error('올바른 레시피 백업 파일이 아닙니다.');
+          recipes = data.recipes;
+          selectedMeals = Array.isArray(data.selectedMeals) ? data.selectedMeals : [];
+          shoppingChecked = data.shoppingChecked && typeof data.shoppingChecked === 'object' ? data.shoppingChecked : {};
+          syncToCloud();
+          renderAll();
+          document.getElementById('settings-modal').classList.add('hidden');
+          showToast('백업 데이터를 복원했습니다!');
+        } catch (err) {
+          showToast('복원 실패: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // 확인 모달 버튼
+    document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      const fn = pendingConfirmAction;
+      closeConfirm();
+      if (fn) fn();
+    });
+
+    // 배경 클릭 시 모달 닫기
+    ['recipe-modal', 'editor-modal', 'settings-modal', 'confirm-modal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) document.getElementById(id).classList.add('hidden');
+      });
+    });
 
     initFirebase();
     renderAll();
