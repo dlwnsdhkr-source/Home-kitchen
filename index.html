@@ -406,13 +406,19 @@
     function parseFirebaseConfig(raw) {
       const trimmed = (raw || '').trim();
       if (!trimmed) return null;
-      const braceMatch = trimmed.match(/\{[\s\S]*\}/);
-      if (!braceMatch) throw new Error('중괄호 { ... } 형식을 찾을 수 없습니다.');
-      let jsonLike = braceMatch[0]
-        .replace(/\/\/[^\n]*/g, '')
-        .replace(/\/\*[\s\S]*?\*\//g, '')
+      let block = '';
+      const cfgMatch = trimmed.match(/firebaseConfig\s*=\s*(\{[\s\S]*?\})/);
+      if (cfgMatch) {
+        block = cfgMatch[1];
+      } else {
+        const blocks = trimmed.match(/\{[^{}]*\}/g) || [];
+        block = blocks.find(b => /apiKey/i.test(b)) || blocks[blocks.length - 1] || '';
+      }
+      if (!block) throw new Error('firebaseConfig { ... } 블록을 찾을 수 없습니다.');
+      const noComments = block.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, str) => str || '');
+      const jsonLike = noComments
+        .replace(/("(?:\\.|[^"\\])*")|'((?:\\.|[^'\\])*)'/g, (m, dq, sq) => dq ? dq : '"' + sq.replace(/"/g, '\\"') + '"')
         .replace(/([{,]\s*)([a-zA-Z0-9_$]+)\s*:/g, '$1"$2":')
-        .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"')
         .replace(/,\s*([}\]])/g, '$1');
       const parsed = JSON.parse(jsonLike);
       if (!parsed.apiKey || !parsed.projectId) {
