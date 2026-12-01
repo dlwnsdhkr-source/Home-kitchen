@@ -343,7 +343,7 @@
   </div>
 
   <!-- 토스트 알림 -->
-  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl hidden max-w-[90vw] text-center transition"></div>
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl hidden max-w-[90vw] text-center leading-relaxed transition"></div>
 
   <script>
     // ==================== 안전한 유틸리티 ====================
@@ -717,7 +717,7 @@
           }
         }, (err) => {
           console.error('Firestore snapshot error:', err);
-          showToast('클라우드 동기화 오류: 권한 설정을 확인해 주세요.');
+          showToast('클라우드 동기화 오류 (' + (err.code || 'unknown') + '): Firestore 규칙을 확인해 주세요.');
         });
       } catch (e) {
         console.error('Firebase init error:', e);
@@ -827,15 +827,34 @@
 JSON 형식:
 {"name":"요리명","category":"한식","servings":${servings},"time":"20분","spicy":false,"ingredients":[{"name":"재료명","amount":100,"unit":"g","category":"육류/해산물"}],"steps":["1단계 설명","2단계 설명"]}`;
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const parseVer = (name) => {
+        const m = String(name).match(/gemini-(\d+)(?:\.(\d+))?/i);
+        return m ? parseFloat(`${m[1]}.${m[2] || 0}`) : 0;
+      };
+      let models = ['models/gemini-3.8-flash', 'models/gemini-3.0-flash', 'models/gemini-2.5-flash'];
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const discovered = (listData.models || [])
+            .filter(m => /gemini-\d/i.test(m.name) && /flash/i.test(m.name) && !/image|audio|tts|embedding|lite/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent'))
+            .sort((a, b) => parseVer(b.name) - parseVer(a.name))
+            .map(m => m.name);
+          if (discovered.length > 0) {
+            models = [...new Set([...discovered, ...models])];
+          }
+        }
+      } catch (e) {}
+
       let created = null;
       let lastErr = null;
 
       for (const model of models) {
+        const modelPath = model.startsWith('models/') ? model : `models/${model}`;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 20000);
         try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${encodeURIComponent(apiKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
